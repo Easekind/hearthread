@@ -405,7 +405,7 @@ export function Settings({
               <StorageDetails books={data.books} path={path} />
             </Suspense>
           ) : (
-            <pre className="whitespace-pre-wrap">{licenses}</pre>
+            <pre className="whitespace-pre-wrap wrap-anywhere">{licenses}</pre>
           )}
         </Modal>
       )}

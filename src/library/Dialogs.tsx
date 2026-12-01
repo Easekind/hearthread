@@ -46,19 +46,20 @@ export function LibraryDialog({
     export: t("dialog.export"),
   }[kind];
   function stage(files: FileList | null) {
-    if (files)
-      setQueue((q) => [
-        ...q,
-        ...Array.from(files).filter(
-          (f) =>
-            !q.some(
-              (o) =>
-                o.name === f.name &&
-                o.size === f.size &&
-                o.lastModified === f.lastModified,
-            ),
-        ),
-      ]);
+    if (!files) return;
+    const selected = Array.from(files);
+    setQueue((q) => [
+      ...q,
+      ...selected.filter(
+        (f) =>
+          !q.some(
+            (o) =>
+              o.name === f.name &&
+              o.size === f.size &&
+              o.lastModified === f.lastModified,
+          ),
+      ),
+    ]);
   }
   async function confirm() {
     if (busy) return;

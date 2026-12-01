@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/design/edition.css" />
+    <title>Library text fixtures</title>
+    <style>
+      #datasets {
+        position: fixed;
+        z-index: 2000;
+        bottom: 1px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        background: #ddd;
+        padding: 2px;
+        border-radius: 12px;
+        white-space: nowrap;
+        font: 11px/1.4 system-ui;
+      }
+      #datasets a {
+        padding: 1px 6px;
+        color: #222;
+        text-decoration: none;
+      }
+      #datasets [aria-current] {
+        background: white;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <nav id="datasets" aria-label="Preview dataset"></nav>
+    <script type="module">
+      import { files } from "/src/storage/files.ts";
+      import {
+        author,
+        chapter,
+        collection,
+        filename,
+        manuscript,
+      } from "./long-text.ts";
+      const states = {
+        demo: "Demo data",
+        worst: "Worst case",
+        empty: "Empty",
+        one: "One",
+        many: "1,000",
+      };
+      const mode = new URL(location.href).searchParams.get("data") || "demo";
+      for (const [id, label] of Object.entries(states)) {
+        const link = document.createElement("a");
+        link.href = "?data=" + id;
+        link.textContent = label;
+        if (mode === id) link.setAttribute("aria-current", "page");
+        document.querySelector("#datasets").append(link);
+      }
+
+      // Keep preview imports and edits in this document's memory.
+      const objects = new Map();
+      files.put = async (blob) => {
+        const key = crypto.randomUUID();
+        objects.set(key, blob);
+        return key;
+      };
+      files.url = async (key) => {
+        const url = URL.createObjectURL(objects.get(key));
+        return { url, release: () => URL.revokeObjectURL(url) };
+      };
+      const rows = [];
+      const record = (key, value) =>
+        rows.push({ key, value: JSON.stringify(value), version: 1 });
+      if (mode !== "demo") {
+        const object = await files.put(
+          new Blob([manuscript], { type: "text/markdown" }),
+        );
+        const titles = [
+          filename.slice(0, -3),
+          "👩🏽‍💻 城市历史建筑调查手记：从街区档案到修缮现场",
+          "J",
+        ];
+        const count =
+          mode === "empty"
+            ? 0
+            : mode === "one"
+              ? 1
+              : mode === "many"
+                ? 1000
+                : titles.length;
+        // Hide the bundled editions for these datasets.
+        const { default: editions } = await import("/src/library/edition.json");
+        for (const book of editions)
+          record("books/" + book.id, { id: String(book.id), deleted: true });
+        record("folders", [collection]);
+        for (let i = 0; i < count; i++) {
+          const id = "field-notes-" + i;
+          const title =
+            mode === "many" ? "Field survey, volume " + (i + 1) : titles[i];
+          record("books/" + id, {
+            id,
+            title,
+            en: title,
+            author: i ? "" : author,
+            type: "MD",
+            folder: collection,
+            object,
+            filename,
+            chapter,
+            style: "imported",
+            progress: 20,
+            readAt: 0,
+            added: i,
+            size: "4 KB",
+            pinned: false,
+          });
+        }
+      }
+      files.records = async () => rows;
+      files.commit = async () => {};
+      await import("/src/main.tsx");
+    </script>
+  </body>
+</html>
