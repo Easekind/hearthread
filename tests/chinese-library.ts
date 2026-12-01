@@ -1,6 +1,6 @@
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base } from "./native-library";
 export { expect };
-export type { Page, Locator } from "@playwright/test";
+export type { Page, Locator } from "./native-library";
 
 // These scenarios compare the Chinese design or assert Chinese accessible names.
 export const test = base.extend({

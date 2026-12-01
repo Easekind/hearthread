@@ -8,6 +8,10 @@
     "fs:allow-read-file",
     "fs:allow-write-file",
     {
+      "identifier": "opener:allow-open-path",
+      "allow": [{ "path": "$APPDATA/library" }]
+    },
+    {
       "identifier": "opener:allow-open-url",
       "allow": [
         {

@@ -1,5 +1,5 @@
 import { markdown, readingPage } from "./reader-surface";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./native-library";
 
 // A Chinese OS must still get the product's English first-launch default.
 test.use({ locale: "zh-CN" });

@@ -81,6 +81,17 @@
     await until(() => query(".book-wall"), "library");
     const initial = await ipc("catalog");
     await note("catalog " + initial.length);
+    if (initial.length) {
+      const database = new Uint8Array(await ipc("catalog_snapshot"));
+      const records = await ipc("snapshot_records", database);
+      if (JSON.stringify(initial) !== JSON.stringify(records))
+        throw Error(
+          "Standalone SQLite snapshot differs from the committed catalog",
+        );
+      log.push(
+        "SQLite backup includes committed book, font and progress records",
+      );
+    }
     if (!initial.length) {
       if (document.documentElement.lang !== "en")
         throw Error("Expected English on first launch");

@@ -1,5 +1,5 @@
 import { t, isLocale } from "../i18n";
-import { files, type Change } from "./files";
+import { files, type Change, type Row } from "./files";
 import {
   defaults,
   defaultFolders,
@@ -22,16 +22,11 @@ const seeded: Book[] = edition.map((b, i) => ({
   readAt: 0,
   filename: b.title + "." + b.type.toLowerCase(),
 }));
-export async function loadCatalog() {
-  const rows = await files.records();
+export function decodeCatalog(rows: Row[]): Catalog {
   const books = new Map(seeded.map((b) => [b.id, { ...b }]));
   const prefs = { ...defaults };
   let folders = defaultFolders;
-  versions.clear();
-  values.clear();
   for (const row of rows) {
-    versions.set(row.key, row.version);
-    values.set(row.key, row.value);
     const value = JSON.parse(row.value);
     if (row.key.startsWith("books/") && (value.object || books.has(value.id)))
       books.set(value.id, {
@@ -58,7 +53,17 @@ export async function loadCatalog() {
       book = books.get(id);
     if (book) Object.assign(book, JSON.parse(row.value));
   }
-  snapshot = { books: [...books.values()], prefs, folders };
+  return { books: [...books.values()], prefs, folders };
+}
+export async function loadCatalog() {
+  const rows = await files.records();
+  snapshot = decodeCatalog(rows);
+  versions.clear();
+  values.clear();
+  for (const row of rows) {
+    versions.set(row.key, row.version);
+    values.set(row.key, row.value);
+  }
   listeners.forEach((f) => f());
 }
 export const catalog = {

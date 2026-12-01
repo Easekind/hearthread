@@ -172,12 +172,15 @@ test("native font dialog filters imports and replacements", async ({
     },
   );
   await page.evaluate(() => {
+    const native = Reflect.get(window, "__TAURI_INTERNALS__");
     Object.assign(window, {
       isTauri: true,
       __TAURI_INTERNALS__: {
+        ...native,
         async invoke(
           command: string,
           args: { options: unknown; path: string },
+          options?: unknown,
         ) {
           if (command === "plugin:dialog|open")
             return Reflect.get(window, "pickFontInTest")(args.options);
@@ -186,7 +189,7 @@ test("native font dialog filters imports and replacements", async ({
             args.path === "/selected/Sora.ttf"
           )
             return (await fetch("/design/font-1.ttf")).arrayBuffer();
-          throw new Error("Unexpected command " + command);
+          return native.invoke(command, args, options);
         },
       },
     });

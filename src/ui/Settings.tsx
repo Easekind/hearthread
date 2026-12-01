@@ -1,12 +1,5 @@
 import { t, type MessageKey, languageNames, isLocale } from "../i18n";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Cover,
   Icon,
@@ -25,11 +18,10 @@ import {
 } from "../storage/readingFont";
 import { themeOptions, type Catalog } from "../model";
 import { patchPrefs } from "../storage/catalog";
-import { files } from "../storage/files";
+import { files, type LibraryLocation } from "../storage/files";
 import { useCustomFontName } from "./useCustomFontName";
 import { useSheet } from "./useSheet";
 import type { Notify } from "../library/Dialogs";
-const StorageDetails = lazy(() => import("./StorageDetails"));
 const symbols = {
   appearance: "sun",
   reading: "book",
@@ -45,7 +37,7 @@ function Row({
   children,
 }: {
   name: string;
-  detail?: string;
+  detail?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -76,8 +68,8 @@ export function Settings({
   notify: Notify;
 }) {
   const [tab, setTab] = useState<Tab>("appearance"),
-    [sub, setSub] = useState(""),
-    [path, setPath] = useState(""),
+    [showLicenses, setShowLicenses] = useState(false),
+    [location, setLocation] = useState<LibraryLocation>(),
     [licenses, setLicenses] = useState(""),
     [busy, setBusy] = useState(false);
   const { drawer, dismiss, handle } = useSheet(close);
@@ -97,11 +89,18 @@ export function Settings({
     tab === "reading" ? p.customFont : undefined,
   );
   useEffect(() => {
-    void files.location().then(setPath);
-  }, [p.locale]);
+    if (tab === "storage")
+      void files
+        .location()
+        .then(setLocation)
+        .catch((error) => notify(String(error)));
+  }, [tab, p.locale, notify]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (sub || document.querySelector("[data-radix-popper-content-wrapper]"))
+      if (
+        showLicenses ||
+        document.querySelector("[data-radix-popper-content-wrapper]")
+      )
         return;
       if (e.key === "Escape") {
         e.preventDefault();
@@ -124,7 +123,7 @@ export function Settings({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [sub, close]);
+  }, [showLicenses, close]);
   function action(label: string, fn: () => void) {
     return (
       <button className="pref-action" disabled={busy} onClick={fn}>
@@ -302,8 +301,26 @@ export function Settings({
               {tab === "storage" && (
                 <>
                   <Group title={t("settings.device")}>
-                    <Row name={t("storage.location")} detail={path}>
-                      {action(t("storage.view"), () => setSub("storage"))}
+                    <Row
+                      name={t("storage.location")}
+                      detail={
+                        location && (
+                          <span className="library-path">
+                            {location.label
+                              .match(/[/\\]*[^/\\]+[/\\]*|[/\\]+/g)
+                              ?.map((part, index) => (
+                                <span key={index}>{part}</span>
+                              ))}
+                          </span>
+                        )
+                      }
+                    >
+                      {location?.open &&
+                        action(t("storage.view"), () => {
+                          void location
+                            .open?.()
+                            .catch((error) => notify(String(error)));
+                        })}
                     </Row>
                   </Group>
                   <Group title={t("storage.backups")}>
@@ -375,7 +392,7 @@ export function Settings({
                   <Group>
                     <Row name={t("settings.credits")}>
                       {action(t("settings.viewLicenses"), () => {
-                        setSub("licenses");
+                        setShowLicenses(true);
                         Promise.all(
                           [
                             "/foliate/LICENSE",
@@ -393,20 +410,12 @@ export function Settings({
           </div>
         </div>
       </section>
-      {sub && (
+      {showLicenses && (
         <Modal
-          title={
-            sub === "storage" ? t("storage.local") : t("settings.licenses")
-          }
-          close={() => setSub("")}
+          title={t("settings.licenses")}
+          close={() => setShowLicenses(false)}
         >
-          {sub === "storage" ? (
-            <Suspense>
-              <StorageDetails books={data.books} path={path} />
-            </Suspense>
-          ) : (
-            <pre className="whitespace-pre-wrap wrap-anywhere">{licenses}</pre>
-          )}
+          <pre className="whitespace-pre-wrap wrap-anywhere">{licenses}</pre>
         </Modal>
       )}
     </>

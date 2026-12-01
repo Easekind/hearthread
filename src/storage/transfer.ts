@@ -1,5 +1,4 @@
 import { t } from "../i18n";
-import { isTauri } from "@tauri-apps/api/core";
 import { files } from "./files";
 import { catalog, original, update } from "./catalog";
 import type { Book, Format } from "../model";
@@ -94,20 +93,11 @@ export async function importBooks(pending: File[], folder: string) {
   return added;
 }
 export async function saveFile(name: string, blob: Blob) {
-  if (isTauri()) {
-    const { save } = await import("@tauri-apps/plugin-dialog");
-    const path = await save({ defaultPath: name.replace(/[/\\:]/g, "_") });
-    if (!path) return false;
-    const { writeFile } = await import("@tauri-apps/plugin-fs");
-    await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
-  } else {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  }
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const path = await save({ defaultPath: name.replace(/[/\\:]/g, "_") });
+  if (!path) return false;
+  const { writeFile } = await import("@tauri-apps/plugin-fs");
+  await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
   return true;
 }
 export async function exportBooks(books: Book[]) {

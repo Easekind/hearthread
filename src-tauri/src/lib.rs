@@ -2,12 +2,29 @@ mod store;
 use store::{Change, Library, Record};
 use tauri::{
     Manager, State,
-    ipc::{InvokeBody, Request},
+    ipc::{InvokeBody, Request, Response},
 };
 
 #[tauri::command]
 async fn catalog(library: State<'_, Library>) -> Result<Vec<Record>, String> {
     library.records()
+}
+#[tauri::command]
+async fn catalog_snapshot(library: State<'_, Library>) -> Result<Response, String> {
+    library.snapshot().map(Response::new)
+}
+#[tauri::command]
+async fn snapshot_records(
+    library: State<'_, Library>,
+    request: Request<'_>,
+) -> Result<Vec<Record>, String> {
+    match request.body() {
+        InvokeBody::Raw(bytes) => library.snapshot_records(bytes),
+        InvokeBody::Json(value) => library.snapshot_records(
+            &serde_json::from_value::<Vec<u8>>(value.clone())
+                .map_err(|_| "error.backupDatabase")?,
+        ),
+    }
 }
 #[tauri::command]
 async fn commit(library: State<'_, Library>, changes: Vec<Change>) -> Result<(), String> {
@@ -50,9 +67,18 @@ async fn cancel_object(library: State<'_, Library>, id: u32) -> Result<(), Strin
 fn object_path(library: State<'_, Library>, digest: String) -> Result<std::path::PathBuf, String> {
     library.object(&digest)
 }
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LibraryLocation {
+    path: std::path::PathBuf,
+    can_open: bool,
+}
 #[tauri::command]
-fn library_path(library: State<'_, Library>) -> std::path::PathBuf {
-    library.root.clone()
+fn library_location(library: State<'_, Library>) -> LibraryLocation {
+    LibraryLocation {
+        path: library.root.clone(),
+        can_open: cfg!(desktop),
+    }
 }
 pub fn builder() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
@@ -66,13 +92,15 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
         })
         .invoke_handler(tauri::generate_handler![
             catalog,
+            catalog_snapshot,
+            snapshot_records,
             commit,
             begin_object,
             append_object,
             finish_object,
             cancel_object,
             object_path,
-            library_path
+            library_location
         ])
 }
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
