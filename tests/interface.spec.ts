@@ -121,14 +121,15 @@ test("system appearance and typography sliders persist between surfaces", async 
   await leading.press("Home");
   await expect(preview).toHaveCSS("font-size", "12px");
   await expect(preview).toHaveCSS("line-height", "12px");
-  await expect(page.locator(".type-specimen p[lang=en]")).toHaveCSS(
-    "font-size",
-    "12px",
-  );
+  const englishPreview = page.locator(".type-specimen p[lang=en]");
+  await expect(englishPreview).toHaveCSS("font-size", "12px");
+  await expect(englishPreview).toHaveCSS("height", "24px");
   await size.press("End");
   await expect(size).toHaveAttribute("aria-valuenow", "30");
+  await expect(englishPreview).toHaveCSS("height", "60px");
   await leading.press("ArrowRight");
   await expect(leading).toHaveAttribute("aria-valuenow", "1.05");
+  await expect(englishPreview).toHaveCSS("height", "63px");
 
   await page.goto("/#read-1");
   await page.locator(".reading-layer").focus();

@@ -244,7 +244,11 @@ export function Settings({
                       <br />
                       沿着岸边，再读一页。
                     </p>
-                    <p lang="en">Morning light on the water.</p>
+                    <p lang="en">
+                      Morning light on the water.
+                      <br />
+                      I turn another page.
+                    </p>
                   </article>
                   <Group title={t("settings.body")}>
                     <TypeControls
