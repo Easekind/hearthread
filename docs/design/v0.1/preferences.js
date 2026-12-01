@@ -7,7 +7,7 @@ function preferencesContent() {
   if (settingTab==='reading') return `<article class="type-specimen" style="--reading-face:${readerFonts()};--reader-size:${fontSize}px;--reader-leading:${leading}"><small>排版预览</small><p>清晨的湖面映着树影。<br>沿着岸边，再读一页。</p><p lang="en">Morning light on the water.<br>I turn another page.</p></article>
     ${group('正文',fontControls())}${group('',settingRow(sampleFontImported?'Sora':'自定义字体','OTF、TTF、WOFF2',button('custom-font',sampleFontImported?'更换字体':'导入字体')))}`;
   if (settingTab==='language') return group('显示语言',settingRow('界面语言','',fieldMenu('locale','界面语言','简体中文')));
-  if (settingTab==='storage') return group('此设备',settingRow('书库位置','~/Documents/hearthread · 示例路径',button('library-location','更改位置')))+group('备份与恢复',settingRow('导出完整书库','原始文件与阅读记录',button('export-library','导出备份'))+settingRow('从备份恢复','',button('restore-library','选择备份')));
+  if (settingTab==='storage') return group('此设备',settingRow('书库位置','<span class="library-path"><span>/Users/</span><span>reader/</span><span>Library/</span><span>Application Support/</span><span>app.hearthread.reader/</span><span>library</span></span>',button('library-location','查看位置')))+group('备份与恢复',settingRow('导出完整书库','原始文件与阅读记录',button('export-library','导出备份'))+settingRow('从备份恢复','',button('restore-library','选择备份')));
   if (settingTab==='shortcuts') {
     const mod=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl';
     return group('键盘操作',[['搜索书库',mod+' K'],['导入书籍',mod+' O'],['书内搜索',mod+' F'],['翻页','← / →'],['关闭面板','Esc']].map(([name,key])=>settingRow(name,'',`<button class="key" data-shortcut="${name}">${key}</button>`)).join(''));

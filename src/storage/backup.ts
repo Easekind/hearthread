@@ -1,8 +1,8 @@
 import { t, locales } from "../i18n";
-import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
+import { zipSync, unzipSync } from "fflate";
 import { z } from "zod";
 import { files } from "./files";
-import { catalog, update } from "./catalog";
+import { decodeCatalog, update } from "./catalog";
 import { saveFile } from "./transfer";
 import { defaults, themeOptions, type Catalog } from "../model";
 import { isSystemFont, typeLimits } from "../reader/typography";
@@ -42,9 +42,7 @@ const book = z
             sample.type === b.type,
         ),
   );
-const backupVersion = 2;
 const schema = z.object({
-  version: z.literal(backupVersion),
   books: z.array(book),
   folders: z.array(text).min(1),
   prefs: z
@@ -75,12 +73,9 @@ const keys = (s: Catalog) =>
     ),
   );
 export async function backup() {
-  const snapshot = catalog.get(),
-    entries: Record<string, Uint8Array> = {
-      "catalog.json": strToU8(
-        JSON.stringify({ version: backupVersion, ...snapshot }),
-      ),
-    };
+  const database = new Uint8Array(await files.snapshot());
+  const snapshot = decodeCatalog(await files.snapshotRecords(database));
+  const entries: Record<string, Uint8Array> = { "catalog.sqlite3": database };
   for (const key of keys(snapshot)) {
     const object = await files.url(key);
     try {
@@ -99,10 +94,13 @@ export async function backup() {
 export async function restore(file: File) {
   const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), {
     filter: (f) =>
-      f.name === "catalog.json" || /^objects\/[a-f0-9]{64}$/.test(f.name),
+      f.name === "catalog.sqlite3" || /^objects\/[a-f0-9]{64}$/.test(f.name),
   });
-  if (!entries["catalog.json"]) throw new Error(t("error.manifest"));
-  const snapshot = schema.parse(JSON.parse(strFromU8(entries["catalog.json"])));
+  const database = entries["catalog.sqlite3"];
+  if (!database) throw new Error(t("error.backupDatabase"));
+  const snapshot = schema.parse(
+    decodeCatalog(await files.snapshotRecords(database)),
+  );
   for (const key of keys(snapshot)) {
     const bytes = entries["objects/" + key];
     if (!bytes || (await files.put(new Blob([new Uint8Array(bytes)]))) !== key)

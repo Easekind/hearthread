@@ -16,6 +16,7 @@ for (const [width, height] of [
         "library",
         "settings",
         "language",
+        "storage",
         "typography",
         "read-1",
         "spread",
@@ -27,6 +28,7 @@ for (const [width, height] of [
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.mouse.move(0, 0);
       const images: PNG[] = [];
+      let examplePath = "";
       for (const [name, url] of [
         [
           "edition",
@@ -39,7 +41,16 @@ for (const [width, height] of [
             ? "阅读排版"
             : surface === "language"
               ? "语言"
-              : "";
+              : surface === "storage"
+                ? "本地存储"
+                : "";
+        if (surface === "storage" && name === "application") {
+          await page.route("**/__test_library__/library_location", (route) =>
+            route.fulfill({
+              json: { value: { path: examplePath, canOpen: true } },
+            }),
+          );
+        }
         await page.goto(
           url +
             "#" +
@@ -99,10 +110,40 @@ for (const [width, height] of [
               .click();
           }
         }
+        if (surface === "storage") {
+          const path = page.locator(".library-path");
+          await expect(path).not.toBeEmpty();
+          if (name === "edition") examplePath = (await path.textContent())!;
+          else await expect(path).toHaveText(examplePath);
+          await page.evaluate(() => document.fonts.ready);
+          const lines = await path.evaluate((el) => {
+            const range = document.createRange();
+            const rows = new Map<number, string>();
+            for (const part of el.children) {
+              range.selectNodeContents(part);
+              const rects = range.getClientRects();
+              if (rects.length !== 1)
+                throw Error("Split directory name: " + part.textContent);
+              const top = rects[0].top;
+              rows.set(top, (rows.get(top) ?? "") + part.textContent);
+            }
+            return {
+              width: el.getBoundingClientRect().width,
+              rows: [...rows.values()],
+            };
+          });
+          if (width === 1440) expect(lines.width).toBe(330);
+          else expect(lines.width).toBeLessThan(330);
+          expect(lines.rows.length).toBeGreaterThan(1);
+          expect(lines.rows.join("")).toBe(examplePath);
+          expect(
+            lines.rows.slice(0, -1).every((line) => line.endsWith("/")),
+          ).toBe(true);
+        }
         const target =
           surface === "typography"
             ? ".type-specimen"
-            : surface === "settings" || surface === "language"
+            : ["settings", "language", "storage"].includes(surface)
               ? ".preferences"
               : surface === "library"
                 ? ".wall-select"
@@ -117,13 +158,15 @@ for (const [width, height] of [
         const capture =
           surface === "typography"
             ? page.locator(".type-specimen")
-            : surface === "search"
-              ? page.locator(".panel-search")
-              : surface === "toolbar"
-                ? page.locator(".room-dock")
-                : surface === "language"
-                  ? page.locator(".pref-group")
-                  : page;
+            : surface === "storage"
+              ? page.locator(".pref-group").first()
+              : surface === "search"
+                ? page.locator(".panel-search")
+                : surface === "toolbar"
+                  ? page.locator(".room-dock")
+                  : surface === "language"
+                    ? page.locator(".pref-group")
+                    : page;
         const buffer = await capture.screenshot({
           path: info.outputPath(name + ".png"),
           animations: "disabled",

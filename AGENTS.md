@@ -22,7 +22,7 @@
 
 ## 运行项目
 
-在仓库根目录执行 `bun install --frozen-lockfile`，Bun 版本以 `package.json` 为准。运行 `bun run dev` 启动浏览器界面，或用 `bun run tauri dev` 启动原生应用。`bun run build` 会检查类型并构建前端。启动开发服务和构建时，脚本会生成运行时依赖的许可清单。各平台环境和构建命令见 [README 中文版](README.zh-CN.md)。
+在仓库根目录执行 `bun install --frozen-lockfile`，Bun 版本以 `package.json` 为准。运行 `bun run tauri dev` 启动原生应用和前端开发服务。`bun run build` 会检查类型并构建前端。启动开发服务和构建时，脚本会生成运行时依赖的许可清单。各平台环境和构建命令见 [README 中文版](README.zh-CN.md)。
 
 ## 修改界面和阅读器
 
@@ -34,18 +34,18 @@
 
 ## 存储和阅读位置
 
-文件和书目操作统一走 `src/storage/files.ts` 中的 `LibraryFiles`。原生应用把原件、资源和 SQLite 数据库保存在本地书库目录，原生适配器调用 `src-tauri/src/store.rs`，浏览器使用独立的 IndexedDB 书库。业务层只持有逻辑记录键和文件的 SHA-256 键，由适配器解析存储位置。读取结束后，调用读取句柄的 `release()` 释放资源。后续接入 S3 时沿用同一接口及其批量提交和冲突语义；当前版本只实现本地读写。
+文件和书目操作统一走 `src/storage/files.ts` 中的 `LibraryFiles`。原生应用把原件、资源和 SQLite 数据库保存在本地书库目录，原生适配器调用 `src-tauri/src/store.rs`。业务层只持有逻辑记录键和文件的 SHA-256 键，由适配器解析存储位置。读取结束后，调用读取句柄的 `release()` 释放资源。后续接入 S3 时沿用同一接口及其批量提交和冲突语义；当前版本只实现本地读写。
 
 先写入不可变对象，再提交书目。把相关变更连同预期修订号放进同一批次，冲突时整批回滚。共享书目保存在 `books/<id>` 下，阅读位置和偏好保存在 `profiles/local/` 下。重新打开文件时，EPUB 按 CFI 恢复，PDF 按从 1 开始的页码恢复，Markdown 按正文中的相对位置恢复。
 
-书库迁移使用 `src/storage/backup.ts` 定义的带版本号 ZIP 格式。恢复时先校验对象摘要，再提交记录。原生 SQLite 数据库及其活动 WAL 文件由本地进程管理。
+书库迁移使用 ZIP 携带独立的 SQLite 快照和其引用的原文件。Rust 使用 `VACUUM INTO` 导出已提交记录；`src/storage/backup.ts` 按快照收集对象。恢复时校验数据库身份、版本、记录和对象摘要，再提交书目。
 
 ## 验证改动
 
 | 改动                                      | 在仓库根目录运行                                                                                                               |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | 书墙、设置或阅读页布局                    | `bun run test:e2e tests/design.spec.ts` 在桌面和手机尺寸下与 HTML 原稿对照。应用截图、原稿截图和差异图保存在 `test-results/`。 |
-| 导入、阅读、书库管理或备份                | `bun run test:e2e` 在独立的 `.qa-dist` 生产构建上执行浏览器测试。                                                              |
+| 导入、阅读、书库管理或备份                | `bun run test:e2e` 使用独立的 `.qa-dist` 生产构建和临时原生 SQLite 书库。                                                      |
 | 原生存储或修订冲突处理                    | `bun run test:native` 验证分块写入、去重、回滚和重新打开书库。                                                                 |
 | 原生资源地址、PDF Worker 或阅读位置持久化 | 在 macOS 桌面会话中运行 `bun run test:webview`，它使用独立的测试书库。                                                         |
 

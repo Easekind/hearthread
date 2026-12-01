@@ -45,6 +45,43 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+fn read_records(db: &Connection) -> rusqlite::Result<Vec<Record>> {
+    let mut stmt = db.prepare("SELECT key,value,version FROM records ORDER BY key")?;
+    stmt.query_map([], |row| {
+        Ok(Record {
+            key: row.get(0)?,
+            value: row.get(1)?,
+            version: row.get(2)?,
+        })
+    })?
+    .collect()
+}
+
+const APPLICATION_ID: i32 = 0x48545244; // HTRD
+
+fn read_snapshot(path: &Path) -> rusqlite::Result<Vec<Record>> {
+    let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")?;
+    let id: i32 = db.pragma_query_value(None, "application_id", |row| row.get(0))?;
+    let version: i32 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if id != APPLICATION_ID || version != 1 {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    let table: String = db.query_row(
+        "SELECT type FROM pragma_table_list WHERE schema='main' AND name='records'",
+        [],
+        |row| row.get(0),
+    )?;
+    if table != "table" {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    let integrity: String = db.pragma_query_value(None, "quick_check", |row| row.get(0))?;
+    if integrity != "ok" {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    read_records(&db)
+}
+
 impl Library {
     pub fn open(root: &Path) -> Result<Self> {
         fs::create_dir_all(root.join("objects")).map_err(err)?;
@@ -58,6 +95,8 @@ impl Library {
         db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
           CREATE TABLE IF NOT EXISTS records(key TEXT PRIMARY KEY,value TEXT NOT NULL,version INTEGER NOT NULL);
           PRAGMA user_version=1;").map_err(err)?;
+        db.pragma_update(None, "application_id", APPLICATION_ID)
+            .map_err(err)?;
         Ok(Self {
             root: root.into(),
             db: Mutex::new(db),
@@ -67,19 +106,22 @@ impl Library {
     }
     pub fn records(&self) -> Result<Vec<Record>> {
         let db = self.db.lock().map_err(err)?;
-        let mut stmt = db
-            .prepare("SELECT key,value,version FROM records ORDER BY key")
+        read_records(&db).map_err(err)
+    }
+    pub fn snapshot(&self) -> Result<Vec<u8>> {
+        let output = NamedTempFile::new_in(&self.root).map_err(err)?;
+        let path = output.path().to_str().ok_or("error.backupRead")?;
+        self.db
+            .lock()
+            .map_err(err)?
+            .execute("VACUUM INTO ?1", [path])
             .map_err(err)?;
-        stmt.query_map([], |r| {
-            Ok(Record {
-                key: r.get(0)?,
-                value: r.get(1)?,
-                version: r.get(2)?,
-            })
-        })
-        .map_err(err)?
-        .collect::<rusqlite::Result<_>>()
-        .map_err(err)
+        fs::read(output.path()).map_err(err)
+    }
+    pub fn snapshot_records(&self, bytes: &[u8]) -> Result<Vec<Record>> {
+        let mut input = NamedTempFile::new_in(&self.root).map_err(err)?;
+        input.write_all(bytes).map_err(err)?;
+        read_snapshot(input.path()).map_err(|_| "error.backupDatabase".into())
     }
     pub fn commit(&self, changes: Vec<Change>) -> Result<()> {
         let mut db = self.db.lock().map_err(err)?;
@@ -173,6 +215,38 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn standalone_sqlite_snapshot_includes_committed_wal_pages() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = Library::open(dir.path()).unwrap();
+        let save = |value: &str, expected| {
+            library
+                .commit(vec![Change {
+                    key: "folders".into(),
+                    value: value.into(),
+                    expected,
+                }])
+                .unwrap()
+        };
+        save(r#"["first"]"#, 0);
+        let bytes = library.snapshot().unwrap();
+        save(r#"["second"]"#, 1);
+        assert!(bytes.starts_with(b"SQLite format 3\0"));
+        let rows = library.snapshot_records(&bytes).unwrap();
+        assert_eq!(
+            (rows[0].value.as_str(), rows[0].version),
+            (r#"["first"]"#, 1)
+        );
+        assert_eq!(
+            library
+                .snapshot_records(&library.snapshot().unwrap())
+                .unwrap()[0]
+                .version,
+            2
+        );
+        assert!(library.snapshot_records(b"invalid database").is_err());
+        assert_eq!(library.records().unwrap()[0].value, r#"["second"]"#);
+    }
     #[test]
     fn restart_dedup_and_conflict_rollback() {
         let dir = tempfile::tempdir().unwrap();

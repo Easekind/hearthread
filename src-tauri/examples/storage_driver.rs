@@ -1,0 +1,62 @@
+//! Playwright's test-only transport to the same SQLite library used by the app.
+#[path = "../src/store.rs"]
+mod store;
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{self, BufRead},
+    path::Path,
+};
+
+fn call(library: &store::Library, request: Value) -> Result<Value, String> {
+    let args = &request["args"];
+    let number = |name: &str| args[name].as_u64().ok_or_else(|| format!("missing {name}"));
+    let input = || -> Result<Vec<u8>, String> {
+        let name = request["input"].as_str().ok_or("missing payload")?;
+        if !name.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+            return Err("invalid payload".into());
+        }
+        fs::read(library.root.join(name)).map_err(|e| e.to_string())
+    };
+    Ok(match request["cmd"].as_str().ok_or("missing command")? {
+        "catalog" => json!(library.records()?),
+        "catalog_snapshot" => json!(library.snapshot()?),
+        "snapshot_records" => json!(library.snapshot_records(&input()?)?),
+        "commit" => {
+            library.commit(
+                serde_json::from_value(args["changes"].clone()).map_err(|e| e.to_string())?,
+            )?;
+            Value::Null
+        }
+        "begin_object" => json!(library.begin(number("size")?)?),
+        "append_object" => {
+            library.append(number("id")? as u32, number("offset")?, &input()?)?;
+            Value::Null
+        }
+        "finish_object" => json!(library.finish(number("id")? as u32)?),
+        "cancel_object" => {
+            library.cancel(number("id")? as u32)?;
+            Value::Null
+        }
+        "object_path" => json!(library.object(args["digest"].as_str().ok_or("missing digest")?)?),
+        "library_location" => json!({"path":library.root,"canOpen":true}),
+        name => return Err(format!("Unexpected IPC command {name}")),
+    })
+}
+
+fn main() {
+    let root = std::env::args_os().nth(1).expect("test library directory");
+    let library = store::Library::open(Path::new(&root)).unwrap();
+    for line in io::stdin().lock().lines().map_while(Result::ok) {
+        let result = serde_json::from_str(&line)
+            .map_err(|e| e.to_string())
+            .and_then(|r| call(&library, r));
+        println!(
+            "{}",
+            match result {
+                Ok(value) => json!({"value":value}),
+                Err(error) => json!({"error":error}),
+            }
+        );
+    }
+}
