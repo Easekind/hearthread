@@ -142,7 +142,7 @@ export function Shelf({
         </div>
       </header>
       <div className="wall-toolbar library-tools">
-        <span className="toolbar-summary">
+        <span className="toolbar-summary" title={query || undefined}>
           {query ? t("library.query", { query }) : ""}
         </span>
         <div className="library-tool-actions">
@@ -364,8 +364,10 @@ export function Shelf({
                       <Icon name="check" /> {t("selection.selected")}
                     </span>
                   </div>
-                  <span className="wall-title">{b.title}</span>
-                  <span className="wall-author">
+                  <span className="wall-title" title={b.title}>
+                    {b.title}
+                  </span>
+                  <span className="wall-author" title={b.author}>
                     {b.object ? b.author : b.author.replace(" / 示例文档", "")}
                   </span>
                 </button>
@@ -385,12 +387,12 @@ export function Shelf({
                 <Cover book={current} />
               </div>
               <div>
-                <strong>{current.title}</strong>
+                <strong title={current.title}>{current.title}</strong>
                 <span>
                   {current.progress
                     ? t("book.percent", { percent: current.progress })
                     : t("book.notStarted")}
-                  <span className="dock-chapter">
+                  <span className="dock-chapter" title={chapter || undefined}>
                     {chapter && " / " + chapter}
                   </span>
                 </span>
