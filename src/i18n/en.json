@@ -137,6 +137,7 @@
   "settings.credits": "Open-source projects and fonts",
   "settings.viewLicenses": "View licenses",
   "settings.licenses": "Open-source licenses",
+  "settings.loadingLicenses": "Loading licenses…",
   "reader.contents": "Contents",
   "reader.paper": "Page theme",
   "reader.dialog": "Book reader",

@@ -15,6 +15,10 @@ function preferencesContent() {
   return `<div class="product-signature"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg><strong>hearthread</strong><small>交互设计预览 · v0.1</small></div>`+
     group('',settingRow('应用更新','',button('check-update','检查更新'))+settingRow('开源项目与字体','',button('licenses','查看许可')));
 }
+function showLicenseDialog() {
+  const text=['project-licenses','font-licenses'].map(id=>document.getElementById(id).textContent).join('\n\n');
+  modal('开源许可',`<div class="dialog-content"><pre>${esc(text)}</pre></div>`,'','library-dialog license-dialog');
+}
 function settings() {
   return `<div class="preferences"><header class="preferences-title"><h1>设置</h1></header><div class="preferences-grid">
     <nav class="preferences-nav" aria-label="设置分类">${Object.entries(settingNames).map(([id,name])=>`<button type="button" data-setting="${id}" aria-current="${settingTab===id?'page':'false'}">${icon(preferenceIcons[id])}${name}</button>`).join('')}</nav>

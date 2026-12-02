@@ -137,6 +137,7 @@
   "settings.credits": "开源项目与字体",
   "settings.viewLicenses": "查看许可",
   "settings.licenses": "开源许可",
+  "settings.loadingLicenses": "正在读取许可…",
   "reader.contents": "目录",
   "reader.paper": "阅读纸色",
   "reader.dialog": "阅读书籍",

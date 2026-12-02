@@ -17,6 +17,7 @@ for (const [width, height] of [
         "library",
         "settings",
         "language",
+        "licenses",
         "storage",
         "typography",
         "read-1",
@@ -46,7 +47,9 @@ for (const [width, height] of [
               ? "语言"
               : surface === "storage"
                 ? "本地存储"
-                : "";
+                : surface === "licenses"
+                  ? "关于与更新"
+                  : "";
         if (surface === "storage" && name === "application") {
           await page.route("**/__test_library__/library_location", (route) =>
             route.fulfill({
@@ -115,6 +118,50 @@ for (const [width, height] of [
               .click();
           }
         }
+        if (surface === "licenses") {
+          const trigger = page.getByRole("button", { name: "查看许可" });
+          const dialog = page.getByRole("dialog", { name: "开源许可" });
+          const body = dialog.locator(".dialog-content");
+          if (name === "application") {
+            let release!: () => void;
+            const held = new Promise<void>((resolve) => {
+              release = resolve;
+            });
+            await page.route("**/licenses/runtime.txt", async (route) => {
+              await held;
+              await route.continue();
+            });
+            await trigger.click();
+            try {
+              await expect(dialog.getByRole("status")).toBeVisible();
+              const opening = await dialog.boundingBox();
+              release();
+              await expect(body).toContainText("MIT License");
+              expect(await dialog.boundingBox()).toEqual(opening);
+            } finally {
+              release();
+            }
+          } else {
+            await trigger.click();
+          }
+          await expect(dialog).toHaveCSS(
+            "width",
+            width === 1440 ? "800px" : "362px",
+          );
+          const header = dialog.getByRole("heading");
+          const headerBox = await header.boundingBox();
+          await body.evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
+          });
+          expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+          expect(await header.boundingBox()).toEqual(headerBox);
+          await dialog.getByRole("button", { name: /关闭/ }).click();
+          await expect(dialog).toHaveCount(0);
+          await trigger.click();
+          await expect(body).toContainText("MIT License");
+          expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+          await page.mouse.move(0, 0);
+        }
         if (surface === "storage") {
           const path = page.locator(".library-path");
           await expect(path).not.toBeEmpty();
@@ -148,7 +195,7 @@ for (const [width, height] of [
         const target =
           surface === "typography"
             ? ".type-specimen"
-            : ["settings", "language", "storage"].includes(surface)
+            : ["settings", "language", "storage", "licenses"].includes(surface)
               ? ".preferences"
               : surface === "empty"
                 ? ".library-empty"
@@ -171,9 +218,11 @@ for (const [width, height] of [
                 ? page.locator(".panel-search")
                 : surface === "toolbar"
                   ? page.locator(".room-dock")
-                  : surface === "language"
-                    ? page.locator(".pref-group")
-                    : page;
+                  : surface === "licenses"
+                    ? page.locator(".license-dialog")
+                    : surface === "language"
+                      ? page.locator(".pref-group")
+                      : page;
         const buffer = await capture.screenshot({
           path: info.outputPath(name + ".png"),
           animations: "disabled",

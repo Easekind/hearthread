@@ -254,11 +254,13 @@ export function Modal({
   title,
   children,
   footer,
+  className = "",
   close,
 }: {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
   close: () => void;
 }) {
   return (
@@ -271,7 +273,7 @@ export function Modal({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="modal-backdrop" />
         <DialogPrimitive.Content
-          className="modal library-dialog app-modal"
+          className={`modal library-dialog app-modal ${className}`}
           aria-describedby={undefined}
         >
           <div className="row between">

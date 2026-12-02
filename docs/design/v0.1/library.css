@@ -128,6 +128,9 @@ html[data-input=keyboard] .collection-row:focus-within .collection-more {display
 .library-dialog h2 {font-family:var(--font-ui);font-size:1.45rem;font-weight:650}
 .library-dialog .dialog-content,.import-workbench {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .library-dialog .dialog-content {margin-top:18px}
+.modal.license-dialog {width:min(800px,calc(100vw - 28px));height:min(760px,calc(100dvh - 32px));display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.license-dialog .dialog-content {display:block;overflow:auto;overscroll-behavior:contain}
+.license-dialog pre {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 .dialog-field {display:grid;gap:8px;min-width:0}
 .dialog-field label {font-size:.85rem}
 .dialog-field .field-input {width:100%;min-width:0;border-radius:10px;background:var(--color-paper-2);color:var(--color-ink);padding:10px 12px}

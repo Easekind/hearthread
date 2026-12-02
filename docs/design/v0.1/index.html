@@ -463,6 +463,9 @@ html[data-input=keyboard] .collection-row:focus-within .collection-more {display
 .library-dialog h2 {font-family:var(--font-ui);font-size:1.45rem;font-weight:650}
 .library-dialog .dialog-content,.import-workbench {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .library-dialog .dialog-content {margin-top:18px}
+.modal.license-dialog {width:min(800px,calc(100vw - 28px));height:min(760px,calc(100dvh - 32px));display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.license-dialog .dialog-content {display:block;overflow:auto;overscroll-behavior:contain}
+.license-dialog pre {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 .dialog-field {display:grid;gap:8px;min-width:0}
 .dialog-field label {font-size:.85rem}
 .dialog-field .field-input {width:100%;min-width:0;border-radius:10px;background:var(--color-paper-2);color:var(--color-ink);padding:10px 12px}
@@ -1157,7 +1160,51 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
  -->
-</head><body><div id="app" class="app-root"><div class="library-home"><header class="library-masthead"><span class="brand">hearthread</span></header><main><h1>我的书库</h1><p class="library-total">12 本示例藏书</p><div class="archive-index"><section class="archive-entry"><div class="entry-head"><span></span><h2>瓦尔登湖</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>一间自己的房间</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>草叶集</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>The Architecture of Reading</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>山间散步</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>阅读界面设计札记</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>沉思录</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>海浪</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>先知</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>悉达多</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>散步</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>安静的使用说明</h2></div></section></div><noscript><p>此设计稿的交互需要 JavaScript。藏书内容仍可浏览。</p></noscript></main></div></div><div id="library-layer"></div><div id="overlay"></div><div id="menu-root"></div><div id="toast-root" role="status" aria-live="polite"></div><script type="text/plain" id="font-licenses">Copyright 2020 The Epilogue Project Authors (https://github.com/Etcetera-Type-Co/Epilogue)
+</head><body><div id="app" class="app-root"><div class="library-home"><header class="library-masthead"><span class="brand">hearthread</span></header><main><h1>我的书库</h1><p class="library-total">12 本示例藏书</p><div class="archive-index"><section class="archive-entry"><div class="entry-head"><span></span><h2>瓦尔登湖</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>一间自己的房间</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>草叶集</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>The Architecture of Reading</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>山间散步</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>阅读界面设计札记</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>沉思录</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>海浪</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>先知</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>悉达多</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>散步</h2></div></section><section class="archive-entry"><div class="entry-head"><span></span><h2>安静的使用说明</h2></div></section></div><noscript><p>此设计稿的交互需要 JavaScript。藏书内容仍可浏览。</p></noscript></main></div></div><div id="library-layer"></div><div id="overlay"></div><div id="menu-root"></div><div id="toast-root" role="status" aria-live="polite"></div><script type="text/plain" id="project-licenses">MIT License
+
+Copyright (c) 2022 John Factotum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+MIT License
+
+Copyright (c) 2023 shadcn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</script><script type="text/plain" id="font-licenses">Copyright 2020 The Epilogue Project Authors (https://github.com/Etcetera-Type-Co/Epilogue)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -2369,6 +2416,10 @@ function preferencesContent() {
   return `<div class="product-signature"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg><strong>hearthread</strong><small>交互设计预览 · v0.1</small></div>`+
     group('',settingRow('应用更新','',button('check-update','检查更新'))+settingRow('开源项目与字体','',button('licenses','查看许可')));
 }
+function showLicenseDialog() {
+  const text=['project-licenses','font-licenses'].map(id=>document.getElementById(id).textContent).join('\n\n');
+  modal('开源许可',`<div class="dialog-content"><pre>${esc(text)}</pre></div>`,'','library-dialog license-dialog');
+}
 function settings() {
   return `<div class="preferences"><header class="preferences-title"><h1>设置</h1></header><div class="preferences-grid">
     <nav class="preferences-nav" aria-label="设置分类">${Object.entries(settingNames).map(([id,name])=>`<button type="button" data-setting="${id}" aria-current="${settingTab===id?'page':'false'}">${icon(preferenceIcons[id])}${name}</button>`).join('')}</nav>
@@ -2631,7 +2682,7 @@ const actions={
 'book-rename':renameBookDialog,
 'confirm-rename':()=>{const name=document.querySelector('#new-name').value.trim();if(!name){toast('名称不能为空');return}books.find(b=>b.id===actionIds[0]).title=name;closeModal();render();void 0},
 'toc':()=>{readerPanel=readerPanel==='toc'?'':'toc';render()},'typography':()=>{readerPanel=readerPanel==='type'?'':'type';render()},'reader-search':()=>{readerPanel='search';render();document.querySelector('#book-query')?.focus()},'panel-close':()=>{readerPanel='';render()},'paper-toggle':()=>{paper=paper==='dark'?'light':'dark';render()},'focus':()=>{focusMode=!focusMode;readerPanel='';render()},'prev':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:-innerHeight*.8,behavior:'auto'});return}chapter=Math.max(1,chapter-1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'next':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:innerHeight*.8,behavior:'auto'});return}chapter=Math.min(4,chapter+1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'reset-type':()=>{fontSize=20;leading=1.95;paper='light';render()},'scroll-mode':()=>toast('连续滚动 / 当前预览方式'),'page-mode':()=>info('分页阅读','正式版会支持分页与连续滚动，并在切换后保持文字位置。设计稿暂以章节切换预览阅读节奏。'),'pdf-scale':()=>info('PDF 页面显示','正式版提供适合宽度、适合页面、缩放与旋转；此处展示原始页面布局。'),'clear-search':()=>{query='';render();document.querySelector('#global-query')?.focus()},
-'clear-history':()=>info('清空阅读历史','正式版可清除访问历史，同时保留每本书的阅读进度。设计稿保留样例供评审。'),'custom-font':()=>info('导入字体','正式版支持 OTF、TTF、WOFF2；字体保存在书库扩展目录，并检查可用字重与字符覆盖。'),'language-pack':()=>info('导入语言包','使用带版本号与语言代码的翻译文件；缺失条目回退到内置语言。'),'library-location':()=>toast('桌面应用会在系统文件管理器中打开书库目录'),'export-library':()=>info('导出完整书库','备份将包含书籍、文件夹、阅读位置、个人设置与自定义资源。正式版会在写入完成后校验备份。'),'restore-library':()=>info('从备份恢复','正式版先验证备份版本与内容，再在独立目录中恢复，不直接覆盖当前书库。'),'check-update':()=>info('当前是设计预览','尚未构建可更新的应用。正式版在 macOS、Windows 使用签名更新，iOS、Android 打开对应应用商店。'),'licenses':()=>info('开源与字体','计划使用 Tauri、React、foliate-js、PDF.js、react-markdown 与 Lucide。界面采用 Epilogue，封面与中文阅读采用 Noto Serif SC，中文阅读采用 Noto Serif SC 子集。正式版随包提供各项许可。'),'retry-save':()=>toast('保存恢复状态示例 / 未执行磁盘写入')};
+'clear-history':()=>info('清空阅读历史','正式版可清除访问历史，同时保留每本书的阅读进度。设计稿保留样例供评审。'),'custom-font':()=>info('导入字体','正式版支持 OTF、TTF、WOFF2；字体保存在书库扩展目录，并检查可用字重与字符覆盖。'),'language-pack':()=>info('导入语言包','使用带版本号与语言代码的翻译文件；缺失条目回退到内置语言。'),'library-location':()=>toast('桌面应用会在系统文件管理器中打开书库目录'),'export-library':()=>info('导出完整书库','备份将包含书籍、文件夹、阅读位置、个人设置与自定义资源。正式版会在写入完成后校验备份。'),'restore-library':()=>info('从备份恢复','正式版先验证备份版本与内容，再在独立目录中恢复，不直接覆盖当前书库。'),'check-update':()=>info('当前是设计预览','尚未构建可更新的应用。正式版在 macOS、Windows 使用签名更新，iOS、Android 打开对应应用商店。'),'licenses':showLicenseDialog,'retry-save':()=>toast('保存恢复状态示例 / 未执行磁盘写入')};
 Object.assign(actions,{
  'toggle-nav':()=>{if(drawerViewport.matches){mobileNav=!mobileNav}else{navCompact=!navCompact}render();document.querySelector(mobileNav?'.studio-nav button':'[data-action=toggle-nav]')?.focus()},
 

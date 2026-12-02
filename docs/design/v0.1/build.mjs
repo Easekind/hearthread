@@ -204,6 +204,19 @@ replace(
 const settingsStart = html.indexOf("function settings(){");
 const settingsEnd = html.indexOf("function states(){", settingsStart);
 replace(html.slice(settingsStart, settingsEnd), read("preferences.js") + "\n");
+const projectLicenses = [
+  read("../../../public/foliate/LICENSE"),
+  read("../../../public/licenses/shadcn-ui.txt"),
+].join("\n\n");
+const fontLicensesTag = '<script type="text/plain" id="font-licenses">';
+replace(
+  fontLicensesTag,
+  `<script type="text/plain" id="project-licenses">${projectLicenses}</script>${fontLicensesTag}`,
+);
+replace(
+  html.match(/'licenses':\(\)=>info\([^\n]+?\)(?=,'retry-save')/)[0],
+  "'licenses':showLicenseDialog",
+);
 replace(
   "if(readerPanel){readerPanel='';render();return}",
   "if(readerPanel){toggleReadingPanel('');return}",
