@@ -14,12 +14,6 @@ function renameBookDialog(trigger) {
     <p class="dialog-note">仅更改书库中的显示名称。</p>`,'保存','data-action="confirm-rename"');
 }
 
-function newFolderDialog() {
-  libraryDialog('新建分类',`<div class="dialog-field"><label for="folder-name">分类名称</label>
-    <input class="field-input" enterkeyhint="done" id="folder-name" placeholder="输入分类名称" maxlength="80"></div>`,
-    '创建','data-action="confirm-folder"');
-}
-
 function selectedBooksSummary(ids) {
   const selection=new Set(ids);
   const rows=books.filter(book=>selection.has(book.id)).map(book=>`
@@ -30,7 +24,7 @@ function selectedBooksSummary(ids) {
 function moveModal(ids) {
   actionIds=ids;
   libraryDialog('移动到分类',`${selectedBooksSummary(ids)}
-    <div class="destination">${icon('folder')}<span>目标分类</span>${fieldMenu('move-folder','目标分类',folders[0])}</div>`,
+    <div class="destination">${icon('folder')}<span>目标分类</span>${fieldMenu('move-folder','目标分类',folderFilter)}</div>`,
     '移动','data-action="confirm-move"');
 }
 

@@ -1,4 +1,4 @@
-import { test, expect } from "./chinese-library";
+import { sampleTest, test, expect } from "./chinese-library";
 import { columnCount } from "./reader-surface";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
@@ -13,9 +13,11 @@ for (const [width, height] of [
   for (const surface of width === 744
     ? ["spread"]
     : [
+        "empty",
         "library",
         "settings",
         "language",
+        "licenses",
         "storage",
         "typography",
         "read-1",
@@ -23,7 +25,8 @@ for (const [width, height] of [
         "toolbar",
         "search",
       ]) {
-    test(surface + " pixels " + width, async ({ page }, info) => {
+    const scenario = surface === "empty" ? test : sampleTest;
+    scenario(surface + " pixels " + width, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.mouse.move(0, 0);
@@ -32,7 +35,8 @@ for (const [width, height] of [
       for (const [name, url] of [
         [
           "edition",
-          pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href,
+          pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href +
+            (surface === "empty" ? "" : "?demo"),
         ],
         ["application", "/"],
       ]) {
@@ -43,7 +47,9 @@ for (const [width, height] of [
               ? "语言"
               : surface === "storage"
                 ? "本地存储"
-                : "";
+                : surface === "licenses"
+                  ? "关于与更新"
+                  : "";
         if (surface === "storage" && name === "application") {
           await page.route("**/__test_library__/library_location", (route) =>
             route.fulfill({
@@ -58,7 +64,9 @@ for (const [width, height] of [
               ? "settings"
               : ["spread", "toolbar", "search"].includes(surface)
                 ? "read-1"
-                : surface),
+                : surface === "empty"
+                  ? "library"
+                  : surface),
         );
         if (surface === "toolbar" || surface === "search") {
           await page.locator(".reading-layer").focus();
@@ -110,6 +118,50 @@ for (const [width, height] of [
               .click();
           }
         }
+        if (surface === "licenses") {
+          const trigger = page.getByRole("button", { name: "查看许可" });
+          const dialog = page.getByRole("dialog", { name: "开源许可" });
+          const body = dialog.locator(".dialog-content");
+          if (name === "application") {
+            let release!: () => void;
+            const held = new Promise<void>((resolve) => {
+              release = resolve;
+            });
+            await page.route("**/licenses/runtime.txt", async (route) => {
+              await held;
+              await route.continue();
+            });
+            await trigger.click();
+            try {
+              await expect(dialog.getByRole("status")).toBeVisible();
+              const opening = await dialog.boundingBox();
+              release();
+              await expect(body).toContainText("MIT License");
+              expect(await dialog.boundingBox()).toEqual(opening);
+            } finally {
+              release();
+            }
+          } else {
+            await trigger.click();
+          }
+          await expect(dialog).toHaveCSS(
+            "width",
+            width === 1440 ? "800px" : "362px",
+          );
+          const header = dialog.getByRole("heading");
+          const headerBox = await header.boundingBox();
+          await body.evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
+          });
+          expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+          expect(await header.boundingBox()).toEqual(headerBox);
+          await dialog.getByRole("button", { name: /关闭/ }).click();
+          await expect(dialog).toHaveCount(0);
+          await trigger.click();
+          await expect(body).toContainText("MIT License");
+          expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+          await page.mouse.move(0, 0);
+        }
         if (surface === "storage") {
           const path = page.locator(".library-path");
           await expect(path).not.toBeEmpty();
@@ -143,11 +195,13 @@ for (const [width, height] of [
         const target =
           surface === "typography"
             ? ".type-specimen"
-            : ["settings", "language", "storage"].includes(surface)
+            : ["settings", "language", "storage", "licenses"].includes(surface)
               ? ".preferences"
-              : surface === "library"
-                ? ".wall-select"
-                : "foliate-paginator iframe";
+              : surface === "empty"
+                ? ".library-empty"
+                : surface === "library"
+                  ? ".wall-select"
+                  : "foliate-paginator iframe";
         await expect(page.locator(target).first()).toBeVisible();
         await page.waitForLoadState("networkidle");
         await page.evaluate(async () => {
@@ -164,9 +218,11 @@ for (const [width, height] of [
                 ? page.locator(".panel-search")
                 : surface === "toolbar"
                   ? page.locator(".room-dock")
-                  : surface === "language"
-                    ? page.locator(".pref-group")
-                    : page;
+                  : surface === "licenses"
+                    ? page.locator(".license-dialog")
+                    : surface === "language"
+                      ? page.locator(".pref-group")
+                      : page;
         const buffer = await capture.screenshot({
           path: info.outputPath(name + ".png"),
           animations: "disabled",

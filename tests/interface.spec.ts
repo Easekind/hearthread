@@ -1,4 +1,4 @@
-import { test, expect } from "./chinese-library";
+import { sampleTest as test, expect } from "./chinese-library";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -6,13 +6,57 @@ for (const [width, height] of [
   [1440, 900],
   [390, 844],
 ]) {
+  test(
+    "library search waits for typing and composition at " + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/?q=Walden");
+      const input = page.getByRole("searchbox", { name: "搜索书库" });
+      const titles = page.locator(".wall-title");
+      const clear = page.getByRole("button", { name: "清除搜索" });
+      await expect(input).toHaveValue("Walden");
+      await expect(titles).toHaveText(["瓦尔登湖（节选）"]);
+      await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+      await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+      await input.fill("John");
+      await page.clock.runFor(150);
+      await input.fill("孔子");
+      await page.clock.runFor(199);
+      await expect(input).toHaveValue("孔子");
+      await expect(titles).toHaveText(["瓦尔登湖（节选）"]);
+      expect(new URL(page.url()).searchParams.get("q")).toBe("Walden");
+      await page.clock.runFor(1);
+      await expect(titles).toHaveText(["论语"]);
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get("q") === "孔子",
+      );
+
+      await input.fill("wa");
+      await input.dispatchEvent("compositionstart");
+      await input.fill("瓦");
+      await page.clock.runFor(500);
+      await expect(titles).toHaveText(["论语"]);
+      await input.dispatchEvent("compositionend", { data: "瓦" });
+      await page.clock.runFor(200);
+      await expect(titles).toHaveText(["瓦尔登湖（节选）"]);
+
+      await input.fill("John");
+      await clear.click();
+      await expect(input).toBeFocused();
+      await expect(titles).toHaveCount(3);
+      await page.clock.runFor(500);
+      await expect(titles).toHaveCount(3);
+      expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+    },
+  );
   test("edition comparison " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const [label, url] of [
       [
         "reference",
-        pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href,
+        pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href +
+          "?demo",
       ],
       ["app", "/"],
     ]) {

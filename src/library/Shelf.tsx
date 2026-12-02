@@ -1,22 +1,19 @@
 import { t } from "../i18n";
-import { collectionName, chapterLabel } from "./labels";
+import { CollectionPicker } from "./CollectionPicker";
+import { chapterLabel } from "./labels";
 import { useState } from "react";
 import type { Book, Catalog } from "../model";
 import { Cover, Icon, Menu, Select, Tool } from "../ui/controls";
 import { patchBooks, patchPrefs } from "../storage/catalog";
-export type Action =
-  | "import"
-  | "rename"
-  | "move"
-  | "delete"
-  | "export"
-  | "folder";
+export type Action = "import" | "rename" | "move" | "delete" | "export";
 export interface ShelfProps {
   data: Catalog;
   query: string;
   clear: () => void;
   folder: string;
   setFolder: (v: string) => void;
+  saveFolder: (previous: string, name: string) => Promise<void>;
+  removeFolder: (name: string) => Promise<void>;
   open: (b: Book) => void;
   action: (kind: Action, books?: Book[]) => void;
 }
@@ -26,10 +23,12 @@ export function Shelf({
   clear,
   folder,
   setFolder,
+  saveFolder,
+  removeFolder,
   open,
   action,
 }: ShelfProps) {
-  const [selected, setSelected] = useState("1"),
+  const [selected, setSelected] = useState(""),
     [batch, setBatch] = useState(false),
     [checked, check] = useState<string[]>([]);
   const { prefs } = data;
@@ -146,28 +145,20 @@ export function Shelf({
           {query ? t("library.query", { query }) : ""}
         </span>
         <div className="library-tool-actions">
-          <Select
+          <CollectionPicker
+            id="collection-filter"
             label={t("library.filter")}
+            names={data.folders}
             value={folder}
-            change={(v) => {
-              setFolder(v);
+            change={(name) => {
+              setFolder(name);
               check([]);
             }}
-            options={{
-              "": t("library.allCollections"),
-              ...Object.fromEntries(
-                data.folders.map((f) => [f, collectionName(f)]),
-              ),
+            save={saveFolder}
+            remove={async (name) => {
+              await removeFolder(name);
+              if (name === folder) check([]);
             }}
-            icon="folder"
-            extra={[
-              {
-                label: t("dialog.folder"),
-                icon: "plus",
-                divider: true,
-                run: () => action("folder"),
-              },
-            ]}
           />
           <Select
             label={t("library.sort")}
@@ -237,11 +228,14 @@ export function Shelf({
           <span className="empty-symbol">
             <Icon name={query ? "search" : folder ? "folder" : "library"} />
           </span>
-          <h2>
+          <h2
+            className={folder ? "collection-empty-title" : undefined}
+            title={folder || undefined}
+          >
             {query
               ? t("library.noResults")
               : folder
-                ? t("collection.empty", { name: collectionName(folder) })
+                ? t("collection.empty", { name: folder })
                 : t("library.empty")}
           </h2>
           <p>{query ? t("library.trySearch") : t("library.importHint")}</p>

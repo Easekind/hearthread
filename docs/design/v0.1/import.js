@@ -6,7 +6,7 @@ function importModal() {
       <span>或拖放至此 · EPUB、PDF、Markdown</span></button>
     <div class="file-review" hidden><p class="queue-status" role="status"></p><ul aria-label="所选文件"></ul></div>
     <div class="destination">${icon('folder')}<span>导入到分类</span>${fieldMenu('import-folder','导入到分类',folderFilter)}</div>
-    <small class="preview-note">本次预览仅使用文件名，刷新后书目将重置。</small></div>`,
+    <div class="collection-removal" role="status" hidden></div></div>`,
     '导入书籍','id="confirm-import" disabled');
   const panel = document.querySelector('.modal');
   panel.classList.add('import-panel');
@@ -61,7 +61,7 @@ function importModal() {
   confirm.onclick = () => {
     const target = panel.querySelector('#import-folder').value;
     const ready = queue.filter(file=>!file.issue);
-    let id = Math.max(...books.map(b=>b.id));
+    let id = Math.max(0,...books.map(b=>b.id));
     for (const file of ready) {
       books.push({id:++id,title:file.title,en:file.title,author:'',type:file.type,folder:target,
         progress:0,chapter:'书目预览',style:'imported',pinned:false,size:Math.ceil(file.size/1024)+' KB',lastReadOrder:0,importPreview:true});
@@ -69,6 +69,6 @@ function importModal() {
     closeModal();
     folderFilter=target; filter='all'; query=''; sort='added'; selected.clear();
     render();
-    toast('已添加 '+ready.length+' 本书至「'+esc(target)+'」');
+    toast(collectionNotice('已添加 '+ready.length+' 本书至「'+(target||'全部分类')+'」'));
   };
 }

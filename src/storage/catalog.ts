@@ -1,39 +1,23 @@
 import { t, isLocale } from "../i18n";
 import { files, type Change, type Row } from "./files";
-import {
-  defaults,
-  defaultFolders,
-  type Catalog,
-  type Book,
-  type Format,
-  type Preferences,
-} from "../model";
+import { defaults, type Catalog, type Book, type Preferences } from "../model";
 import edition from "../library/edition.json";
 const versions = new Map<string, number>();
 const values = new Map<string, string>();
 const listeners = new Set<() => void>();
-let snapshot: Catalog = { books: [], folders: defaultFolders, prefs: defaults };
+let snapshot: Catalog = { books: [], folders: [], prefs: defaults };
 const profile = "profiles/local/";
-const seeded: Book[] = edition.map((b, i) => ({
-  ...b,
-  id: String(b.id),
-  type: b.type as Format,
-  added: i + 1,
-  readAt: 0,
-  filename: b.title + "." + b.type.toLowerCase(),
-}));
 export function decodeCatalog(rows: Row[]): Catalog {
-  const books = new Map(seeded.map((b) => [b.id, { ...b }]));
+  const books = new Map<string, Book>();
   const prefs = { ...defaults };
-  let folders = defaultFolders;
+  let folders: string[] = [];
   for (const row of rows) {
     const value = JSON.parse(row.value);
-    if (row.key.startsWith("books/") && (value.object || books.has(value.id)))
+    if (row.key.startsWith("books/"))
       books.set(value.id, {
         readAt: 0,
         chapter: "",
         progress: 0,
-        ...books.get(value.id),
         ...value,
       });
     if (row.key === profile + "settings") {
@@ -121,9 +105,56 @@ export const patchBooks = (ids: string[], patch: Partial<Book>) =>
   update((s) => ({
     books: s.books.map((b) => (ids.includes(b.id) ? { ...b, ...patch } : b)),
   }));
+export function saveCollection(previous: string, name: string) {
+  return update(({ folders, books }) => {
+    if (!name.trim()) throw new Error(t("error.folderName"));
+    if (previous && !folders.includes(previous))
+      throw new Error(t("error.folderMissing"));
+    if (name === previous) return {};
+    if (folders.includes(name)) throw new Error(t("error.folderExists"));
+    if (!previous) return { folders: [...folders, name] };
+    return {
+      folders: folders.map((folder) => (folder === previous ? name : folder)),
+      books: books.map((book) =>
+        book.folder === previous ? { ...book, folder: name } : book,
+      ),
+    };
+  });
+}
+export async function removeCollection(name: string) {
+  if (!name) return;
+  let index = -1;
+  const members = new Set<string>();
+  await update(({ folders, books }) => {
+    index = folders.indexOf(name);
+    if (index < 0) return {};
+    return {
+      folders: folders.filter((folder) => folder !== name),
+      books: books.map((book) => {
+        if (book.folder !== name) return book;
+        members.add(book.id);
+        return { ...book, folder: "" };
+      }),
+    };
+  });
+  if (index < 0) return;
+  return () =>
+    update(({ folders, books }) => {
+      const restored = folders.slice();
+      if (!restored.includes(name)) restored.splice(index, 0, name);
+      return {
+        folders: restored,
+        books: books.map((book) =>
+          members.has(book.id) && !book.folder
+            ? { ...book, folder: name }
+            : book,
+        ),
+      };
+    });
+}
 export async function bookSource(book: Book) {
   if (book.object) return files.url(book.object);
-  if (!seeded.some((b) => b.style === book.style))
+  if (!edition.some((b) => b.style === book.style && b.type === book.type))
     throw new Error(t("error.source"));
   return {
     url: "/samples/" + book.style + "." + book.type.toLowerCase(),

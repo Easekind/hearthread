@@ -2,7 +2,7 @@ const preferenceIcons={appearance:'sun',reading:'book',language:'language',stora
 function preferencesContent() {
   const button=(action,label)=>`<button class="pref-action" data-action="${action}">${label}</button>`;
   const group=(heading,body)=>`<section class="pref-group">${heading?`<h3>${heading}</h3>`:''}<div class="pref-rows">${body}</div></section>`;
-  if (settingTab==='appearance') return `<div class="appearance-preview" aria-label="当前主题的书库预览"><div class="mini-window"><div class="mini-rail">${icon('library')}</div><div class="mini-library"><strong>我的书库</strong><div class="mini-shelf">${originalBooks.slice(0,3).map(b=>`<div>${cover(b)}</div>`).join('')}</div></div></div></div>
+  if (settingTab==='appearance') return `<div class="appearance-preview" aria-label="当前主题的书库预览"><div class="mini-window"><div class="mini-rail">${icon('library')}</div><div class="mini-library"><strong>我的书库</strong><div class="mini-shelf">${books.slice(0,3).map(b=>`<div>${cover(b)}</div>`).join('')}</div></div></div></div>
     <div class="paper-choices" role="group" aria-label="书库外观">${paperChoices(shellTheme,'theme')}</div>`;
   if (settingTab==='reading') return `<article class="type-specimen" style="--reading-face:${readerFonts()};--reader-size:${fontSize}px;--reader-leading:${leading}"><small>排版预览</small><p>清晨的湖面映着树影。<br>沿着岸边，再读一页。</p><p lang="en">Morning light on the water.<br>I turn another page.</p></article>
     ${group('正文',fontControls())}${group('',settingRow(sampleFontImported?'Sora':'自定义字体','OTF、TTF、WOFF2',button('custom-font',sampleFontImported?'更换字体':'导入字体')))}`;
@@ -14,6 +14,10 @@ function preferencesContent() {
   }
   return `<div class="product-signature"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg><strong>hearthread</strong><small>交互设计预览 · v0.1</small></div>`+
     group('',settingRow('应用更新','',button('check-update','检查更新'))+settingRow('开源项目与字体','',button('licenses','查看许可')));
+}
+function showLicenseDialog() {
+  const text=['project-licenses','font-licenses'].map(id=>document.getElementById(id).textContent).join('\n\n');
+  modal('开源许可',`<div class="dialog-content"><pre>${esc(text)}</pre></div>`,'','library-dialog license-dialog');
 }
 function settings() {
   return `<div class="preferences"><header class="preferences-title"><h1>设置</h1></header><div class="preferences-grid">

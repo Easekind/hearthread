@@ -139,6 +139,7 @@ export function Tool({
   );
 }
 export interface Option {
+  value?: string;
   label: string;
   run: () => void;
   icon?: string;
@@ -180,7 +181,13 @@ export function Menu({
           loop
         >
           {options.map((o) => (
-            <div key={o.label}>
+            <div
+              key={
+                o.value === undefined
+                  ? "action:" + o.label
+                  : "option:" + o.value
+              }
+            >
               {o.divider && <hr />}
               <Dropdown.Item asChild onSelect={o.run}>
                 <button
@@ -208,7 +215,7 @@ export function Select({
   change,
   icon,
   id,
-  extra = [],
+  disabled,
 }: {
   label: string;
   value: string;
@@ -216,7 +223,7 @@ export function Select({
   change: (key: string) => void;
   icon?: string;
   id?: string;
-  extra?: Option[];
+  disabled?: boolean;
 }) {
   return (
     <Menu
@@ -227,20 +234,19 @@ export function Select({
           className="tool-trigger field-trigger"
           aria-label={t("select.value", { label, value: options[value] })}
           id={id}
+          disabled={disabled}
         >
           {icon && <Icon name={icon} />}
           <span>{options[value]}</span>
           <Icon name="down" />
         </button>
       }
-      options={[
-        ...Object.entries(options).map(([key, title]) => ({
-          label: title,
-          checked: key === value,
-          run: () => change(key),
-        })),
-        ...extra,
-      ]}
+      options={Object.entries(options).map(([key, title]) => ({
+        label: title,
+        value: key,
+        checked: key === value,
+        run: () => change(key),
+      }))}
     />
   );
 }
@@ -248,11 +254,13 @@ export function Modal({
   title,
   children,
   footer,
+  className = "",
   close,
 }: {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
   close: () => void;
 }) {
   return (
@@ -265,7 +273,7 @@ export function Modal({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="modal-backdrop" />
         <DialogPrimitive.Content
-          className="modal library-dialog app-modal"
+          className={`modal library-dialog app-modal ${className}`}
           aria-describedby={undefined}
         >
           <div className="row between">

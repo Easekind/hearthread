@@ -9,7 +9,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { catalog, patchBooks, patchPrefs } from "./storage/catalog";
+import {
+  catalog,
+  patchBooks,
+  patchPrefs,
+  removeCollection,
+  saveCollection,
+} from "./storage/catalog";
 import { useResolvedTheme } from "./ui/useResolvedTheme";
 import { Brand, Icon, Tool, useObjectUrl } from "./ui/controls";
 import { Shelf, type Action } from "./library/Shelf";
@@ -41,6 +47,8 @@ export default function App() {
       undo?: () => void | Promise<void>;
     } | null>(null);
   const search = useRef<HTMLInputElement>(null),
+    composingSearch = useRef(false),
+    searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     returnTo = useRef<HTMLElement | null>(null),
     noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const active = hash.startsWith("read-")
@@ -149,6 +157,17 @@ export default function App() {
     else u.searchParams.delete("q");
     history.replaceState(null, "", u);
   }, [query]);
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  function updateSearch(value: string) {
+    clearTimeout(searchTimer.current);
+    if (value) searchTimer.current = setTimeout(() => setQuery(value), 200);
+    else setQuery("");
+  }
+  function clearSearch() {
+    composingSearch.current = false;
+    if (search.current) search.current.value = "";
+    updateSearch("");
+  }
   function open(b: Book) {
     if (
       document.documentElement.dataset.input !== "keyboard" &&
@@ -167,6 +186,20 @@ export default function App() {
     }
     void patchBooks([b.id], { readAt: Date.now() });
     route("read-" + b.id);
+  }
+  async function saveFolder(previous: string, name: string) {
+    await saveCollection(previous, name);
+    if (previous)
+      setFolder((current) => (current === previous ? name : current));
+  }
+  async function removeFolder(name: string) {
+    const undo = await removeCollection(name);
+    if (!undo) return;
+    setFolder((current) => (current === name ? "" : current));
+    return async () => {
+      await undo();
+      if (folder === name) setFolder((current) => current || name);
+    };
   }
   function action(kind: Action, books: Book[] = []) {
     if (kind === "export") {
@@ -188,7 +221,7 @@ export default function App() {
       }
       if (e.key === "Escape") {
         setMobile(false);
-        if (document.activeElement === search.current) setQuery("");
+        if (document.activeElement === search.current) clearSearch();
       }
     }
     const markKeyboard = () => {
@@ -221,7 +254,7 @@ export default function App() {
   function home() {
     setMobile(false);
     setFolder("");
-    setQuery("");
+    clearSearch();
     void patchPrefs({ view: "grid" });
     window.scrollTo(0, 0);
   }
@@ -316,21 +349,29 @@ export default function App() {
                   autoComplete="off"
                   aria-label={t("library.search")}
                   placeholder={t("library.searchHint")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  defaultValue={query}
+                  onCompositionStart={() => {
+                    composingSearch.current = true;
+                    clearTimeout(searchTimer.current);
+                  }}
+                  onCompositionEnd={(e) => {
+                    composingSearch.current = false;
+                    updateSearch(e.currentTarget.value);
+                  }}
+                  onChange={(e) => {
+                    if (!composingSearch.current)
+                      updateSearch(e.currentTarget.value);
+                  }}
                 />
-                {query ? (
-                  <Tool
-                    label={t("search.clear")}
-                    symbol="close"
-                    onClick={() => {
-                      setQuery("");
-                      search.current?.focus();
-                    }}
-                  />
-                ) : (
-                  <kbd>{mod} K</kbd>
-                )}
+                <Tool
+                  label={t("search.clear")}
+                  symbol="close"
+                  onClick={() => {
+                    clearSearch();
+                    search.current?.focus();
+                  }}
+                />
+                <kbd>{mod} K</kbd>
               </div>
               <button
                 className="button import-button"
@@ -345,9 +386,24 @@ export default function App() {
               <Shelf
                 data={data}
                 query={query}
-                clear={() => setQuery("")}
+                clear={clearSearch}
                 folder={folder}
                 setFolder={setFolder}
+                saveFolder={saveFolder}
+                removeFolder={async (name) => {
+                  try {
+                    const undo = await removeFolder(name);
+                    if (undo)
+                      notify(t("notice.folderDeleted", { name }), async () => {
+                        await undo();
+                        document
+                          .getElementById("collection-filter")
+                          ?.focus({ preventScroll: true });
+                      });
+                  } catch (e) {
+                    notify(String(e));
+                  }
+                }}
                 open={open}
                 action={action}
               />
@@ -375,9 +431,11 @@ export default function App() {
           folder={folder}
           notify={notify}
           close={() => setDialog(null)}
+          saveFolder={saveFolder}
+          removeFolder={removeFolder}
           afterImport={(v) => {
             setFolder(v);
-            setQuery("");
+            clearSearch();
             void patchPrefs({ sort: "added" });
           }}
         />
@@ -385,7 +443,12 @@ export default function App() {
       <div id="toast-root" role="status" aria-live="polite">
         {notice && (
           <div className="toast">
-            <span>{notice.text}</span>
+            <span
+              className={notice.undo ? "collection-notice" : undefined}
+              title={notice.undo ? notice.text : undefined}
+            >
+              {notice.text}
+            </span>
             {notice.undo && (
               <button
                 onClick={async () => {

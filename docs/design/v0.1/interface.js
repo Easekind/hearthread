@@ -121,7 +121,7 @@ function announceToast(message,undo) {
 }
 
 function prepareNameField(dialog) {
-  const field=dialog.querySelector('#new-name,#folder-name');
+  const field=dialog.querySelector('#new-name');
   if (!field) {dialog.focus();return}
   const error=document.createElement('small');
   error.id='name-feedback'; error.className='field-feedback'; error.hidden=true;
@@ -129,7 +129,7 @@ function prepareNameField(dialog) {
   const save=dialog.querySelector('.modal-actions .primary');
   function validate() {
     const name=field.value.trim();
-    const problem=!name?'请输入名称':field.id==='folder-name' && folders.includes(name)?'这个分类名称已存在':'';
+    const problem=!name?'请输入名称':'';
     error.textContent=problem; error.hidden=!problem;
     field.setAttribute('aria-invalid',String(!!problem));
     field.setAttribute('aria-describedby',error.id);

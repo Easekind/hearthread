@@ -204,6 +204,19 @@ replace(
 const settingsStart = html.indexOf("function settings(){");
 const settingsEnd = html.indexOf("function states(){", settingsStart);
 replace(html.slice(settingsStart, settingsEnd), read("preferences.js") + "\n");
+const projectLicenses = [
+  read("../../../public/foliate/LICENSE"),
+  read("../../../public/licenses/shadcn-ui.txt"),
+].join("\n\n");
+const fontLicensesTag = '<script type="text/plain" id="font-licenses">';
+replace(
+  fontLicensesTag,
+  `<script type="text/plain" id="project-licenses">${projectLicenses}</script>${fontLicensesTag}`,
+);
+replace(
+  html.match(/'licenses':\(\)=>info\([^\n]+?\)(?=,'retry-save')/)[0],
+  "'licenses':showLicenseDialog",
+);
 replace(
   "if(readerPanel){readerPanel='';render();return}",
   "if(readerPanel){toggleReadingPanel('');return}",
@@ -414,10 +427,7 @@ replace(
   html.split("\n").find((line) => line.startsWith("'book-rename':")),
   "'book-rename':renameBookDialog,",
 );
-replace(
-  html.split("\n").find((line) => line.startsWith("'new-folder':")),
-  "'new-folder':newFolderDialog,",
-);
+html = html.replace(/^'(?:new-folder|confirm-folder)':.*$/gm, "");
 replace(
   "</script></body>",
   read("sheet.js") + "\n" + read("reading-actions.js") + "\n</script></body>",
@@ -443,6 +453,24 @@ html = html
     "let readOrder=12;books.forEach((b,i)=>{b.lastReadOrder=b.progress?12-i:0});",
     "let readOrder=books.length;books.forEach(b=>{b.lastReadOrder=0});",
   );
+replace(
+  "let books=structuredClone(originalBooks)",
+  "let books=new URLSearchParams(location.search).has('demo') ? structuredClone(originalBooks) : []",
+);
+replace("folder='文学与随笔',selected=", "folder='',selected=");
+replace(
+  "const folders=['文学与随笔','设计与技术','随手收藏'];",
+  "const folders=[...new Set(books.map(book=>book.folder))];",
+);
+replace("console.assert(books.length===12,'Demo library totals');", "");
+replace(
+  "toast(`已移动到「${esc(to)}」 / 仅本次预览`)",
+  "toast(collectionNotice('已移动到「'+(to||'全部分类')+'」'))",
+);
+html = html.replace(
+  "if(el.id==='collection-folder'){if(el.value==='__new_category__'){el.value=folderFilter;actions['new-folder']()}else{folderFilter=el.value;filter='all';selected.clear();render()}}",
+  "",
+);
 const oldPreview = html.indexOf("function readerSpecimen(b,isPdf,isMd)");
 if (oldPreview >= 0)
   html = html.slice(0, oldPreview) + html.slice(html.indexOf("\n", oldPreview));

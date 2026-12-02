@@ -80,6 +80,7 @@ button[aria-haspopup=menu][aria-expanded=true] {background:var(--color-paper-2)}
 .modal-backdrop.is-leaving .modal {scale:.98}
 .library-popup.is-leaving,.room-panel.is-leaving {scale:.97}
 .toast {max-width:calc(100vw - 28px);border-radius:14px}
+.toast > span {min-width:0;overflow-wrap:anywhere}
 .toast.is-leaving {translate:0 6px}
 .toast button {white-space:nowrap;min-height:32px}
 body:has(.reading-dock) .toast {bottom:calc(max(18px,env(safe-area-inset-bottom)) + 78px)}

@@ -96,6 +96,34 @@ export function Settings({
         .catch((error) => notify(String(error)));
   }, [tab, p.locale, notify]);
   useEffect(() => {
+    if (!showLicenses || licenses) return;
+    let active = true;
+    Promise.all(
+      [
+        "/foliate/LICENSE",
+        "/licenses/shadcn-ui.txt",
+        "/design/licenses.txt",
+        "/licenses/runtime.txt",
+      ].map(async (path) => {
+        const response = await fetch(path);
+        if (!response.ok) throw Error(`${response.status} ${path}`);
+        return response.text();
+      }),
+    )
+      .then((parts) => {
+        if (active) setLicenses(parts.join("\n\n"));
+      })
+      .catch((error) => {
+        if (active) {
+          setShowLicenses(false);
+          notify(String(error));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [showLicenses, licenses, notify]);
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
         showLicenses ||
@@ -395,17 +423,9 @@ export function Settings({
                   </div>
                   <Group>
                     <Row name={t("settings.credits")}>
-                      {action(t("settings.viewLicenses"), () => {
-                        setShowLicenses(true);
-                        Promise.all(
-                          [
-                            "/foliate/LICENSE",
-                            "/licenses/shadcn-ui.txt",
-                            "/design/licenses.txt",
-                            "/licenses/runtime.txt",
-                          ].map(async (path) => (await fetch(path)).text()),
-                        ).then((parts) => setLicenses(parts.join("\n\n")));
-                      })}
+                      {action(t("settings.viewLicenses"), () =>
+                        setShowLicenses(true),
+                      )}
                     </Row>
                   </Group>
                 </>
@@ -416,10 +436,15 @@ export function Settings({
       </section>
       {showLicenses && (
         <Modal
+          className="license-dialog"
           title={t("settings.licenses")}
           close={() => setShowLicenses(false)}
         >
-          <pre className="whitespace-pre-wrap wrap-anywhere">{licenses}</pre>
+          {licenses ? (
+            <pre>{licenses}</pre>
+          ) : (
+            <span role="status">{t("settings.loadingLicenses")}</span>
+          )}
         </Modal>
       )}
     </>

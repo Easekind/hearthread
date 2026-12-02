@@ -85,7 +85,7 @@ export async function importBooks(pending: File[], folder: string) {
     for (const entry of entries) {
       const old = books.get(entry.id);
       if (old && !old.deleted) continue;
-      books.set(entry.id, { ...old, ...entry });
+      books.set(entry.id, { ...old, ...entry, deleted: false });
       added++;
     }
     return { books: [...books.values()] };

@@ -32,17 +32,25 @@ for (const width of [320, 1024]) {
       });
       await filter.click();
       await page.getByRole("menuitem", { name: "New collection" }).click();
-      await page.locator(".field-input").fill(collection);
-      await page.getByRole("button", { name: "Create", exact: true }).click();
-      await filter.click();
+      const field = page.locator(".collection-editor input");
+      await field.fill(collection);
+      await field.press("Enter");
       const option = page.getByRole("menuitemradio", { name: collection });
-      await fits(option.locator("span"));
+      const label = option.locator("span");
+      await expect(label).toHaveCSS("text-overflow", "ellipsis");
+      expect(
+        await label.evaluate((el) => el.scrollWidth > el.clientWidth),
+      ).toBe(true);
       await option.click();
 
       const query =
         filename +
         "_AppendixPhotographicDocumentationAndHistoricMonumentRegistrationRecord";
       await page.locator("#global-query").fill(query);
+      await expect(page.locator(".toolbar-summary")).toHaveAttribute(
+        "title",
+        query,
+      );
       await fits(page.locator(".library-tools"));
       await fits(page.locator(".library-tool-actions"));
       await fits(page.locator(".manage-library"));
