@@ -185,3 +185,5 @@ html[data-input=keyboard] .collection-row:focus-within .collection-more {display
   .nav-open .nav-main,.nav-open .nav-bottom {grid-column:1/-1}
   .studio.nav-open .nav-main {margin-top:24px}
 }
+
+.studio-search input:placeholder-shown ~ .icon-button,.studio-search input:not(:placeholder-shown) ~ kbd {display:none}

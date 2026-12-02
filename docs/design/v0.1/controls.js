@@ -414,20 +414,28 @@ document.addEventListener('click',event=>{
 });
 
 function searchAccessory() {
-  return query?btn('close','清除搜索','close-search'):'<kbd>'+platformModifier+' K</kbd>';
+  return btn('close','清除搜索','close-search')+'<kbd>'+platformModifier+' K</kbd>';
 }
 
+let librarySearchTimer;
+document.addEventListener('compositionstart',event=>{
+  if (event.target.id==='global-query') clearTimeout(librarySearchTimer);
+});
 function refreshLibrarySearch(value) {
-  const input=document.getElementById('global-query');
-  const hadQuery=Boolean(query);
+  clearTimeout(librarySearchTimer);
   query=value;
-  selected.clear();
-  // Replacing the focused input interrupts composition and the phone keyboard.
-  document.querySelector('.studio-main').innerHTML=libraryContents();
-  if (hadQuery!==Boolean(value)) input.nextElementSibling.outerHTML=searchAccessory();
-  const url=new URL(location.href);
-  if (value) url.searchParams.set('q',value);
-  else url.searchParams.delete('q');
-  history.replaceState(null,'',url);
-  closePopup();
+  const input=document.getElementById('global-query');
+  function apply() {
+    // A full library render already applied the current query.
+    if (!input.isConnected) return;
+    selected.clear();
+    document.querySelector('.studio-main').innerHTML=libraryContents();
+    const url=new URL(location.href);
+    if (value) url.searchParams.set('q',value);
+    else url.searchParams.delete('q');
+    history.replaceState(null,'',url);
+    closePopup();
+  }
+  if (value) librarySearchTimer=setTimeout(apply,200);
+  else apply();
 }

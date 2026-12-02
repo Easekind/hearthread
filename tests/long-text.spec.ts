@@ -47,6 +47,10 @@ for (const width of [320, 1024]) {
         filename +
         "_AppendixPhotographicDocumentationAndHistoricMonumentRegistrationRecord";
       await page.locator("#global-query").fill(query);
+      await expect(page.locator(".toolbar-summary")).toHaveAttribute(
+        "title",
+        query,
+      );
       await fits(page.locator(".library-tools"));
       await fits(page.locator(".library-tool-actions"));
       await fits(page.locator(".manage-library"));
