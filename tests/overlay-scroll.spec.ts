@@ -1,5 +1,5 @@
 import { markdown, readingPage, columnCount } from "./reader-surface";
-import { expect, test } from "./chinese-library";
+import { expect, sampleTest as test } from "./chinese-library";
 
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 

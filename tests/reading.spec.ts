@@ -1,6 +1,6 @@
 import type { EpubView } from "../src/reader/foliate";
 import { markdown, pdfPages, readingPage, columnCount } from "./reader-surface";
-import { test, expect, type Page } from "./chinese-library";
+import { sampleTest as test, expect, type Page } from "./chinese-library";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";

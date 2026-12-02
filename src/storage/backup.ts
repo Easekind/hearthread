@@ -44,7 +44,7 @@ const book = z
   );
 const schema = z.object({
   books: z.array(book),
-  folders: z.array(text).min(1),
+  folders: z.array(text),
   prefs: z
     .object({
       locale: z.enum(locales).default(defaults.locale),

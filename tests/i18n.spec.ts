@@ -12,11 +12,24 @@ for (const width of [1440, 390]) {
       await expect(
         page.getByRole("heading", { name: "My library" }),
       ).toBeVisible();
-      await expect(page.locator(".heading-name")).toContainText("3 books");
+      await expect(page.locator(".heading-name")).toContainText("0 books");
       await expect(page).toHaveTitle("hearthread · Library");
+      await expect(
+        page.getByRole("heading", { name: "Your library is empty" }),
+      ).toBeVisible();
+      await expect(page.locator(".wall-item, .reading-dock")).toHaveCount(0);
+      await page.getByRole("button", { name: /^Filter by collection/ }).click();
+      await expect(page.getByRole("menuitemradio")).toHaveText([
+        "All collections",
+      ]);
+      await page.keyboard.press("Escape");
       await page
+        .locator(".library-empty")
         .getByRole("button", { name: "Import books", exact: true })
         .click();
+      await expect(page.locator(".destination .tool-trigger")).toHaveText(
+        "All collections",
+      );
       await page.locator("#import-files").setInputFiles({
         name: "我的 notes.md",
         mimeType: "text/markdown",
@@ -29,6 +42,7 @@ for (const width of [1440, 390]) {
       await page
         .getByRole("button", { name: "Import 1 book", exact: true })
         .click();
+      await expect(page.locator(".heading-name")).toContainText("1 book");
       await page
         .getByRole("button", { name: "Select 我的 notes", exact: true })
         .dblclick();

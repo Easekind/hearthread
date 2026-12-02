@@ -1,4 +1,4 @@
-import { test, expect } from "./chinese-library";
+import { sampleTest as test, expect } from "./chinese-library";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -12,7 +12,8 @@ for (const [width, height] of [
     for (const [label, url] of [
       [
         "reference",
-        pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href,
+        pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href +
+          "?demo",
       ],
       ["app", "/"],
     ]) {

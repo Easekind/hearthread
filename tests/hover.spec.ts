@@ -1,4 +1,9 @@
-import { expect, test, type Locator, type Page } from "./chinese-library";
+import {
+  expect,
+  sampleTest as test,
+  type Locator,
+  type Page,
+} from "./chinese-library";
 
 const background = (el: Locator) =>
   el.evaluate((node) => getComputedStyle(node).backgroundColor);

@@ -55,4 +55,3 @@ export const defaults: Preferences = {
   view: "grid",
   sort: "recent",
 };
-export const defaultFolders = ["文学与随笔", "设计与技术", "随手收藏"];

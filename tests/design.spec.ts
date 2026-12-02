@@ -1,4 +1,4 @@
-import { test, expect } from "./chinese-library";
+import { sampleTest, test, expect } from "./chinese-library";
 import { columnCount } from "./reader-surface";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
@@ -13,6 +13,7 @@ for (const [width, height] of [
   for (const surface of width === 744
     ? ["spread"]
     : [
+        "empty",
         "library",
         "settings",
         "language",
@@ -23,7 +24,8 @@ for (const [width, height] of [
         "toolbar",
         "search",
       ]) {
-    test(surface + " pixels " + width, async ({ page }, info) => {
+    const scenario = surface === "empty" ? test : sampleTest;
+    scenario(surface + " pixels " + width, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.mouse.move(0, 0);
@@ -32,7 +34,8 @@ for (const [width, height] of [
       for (const [name, url] of [
         [
           "edition",
-          pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href,
+          pathToFileURL(path.resolve("docs/design/v0.1/index.html")).href +
+            (surface === "empty" ? "" : "?demo"),
         ],
         ["application", "/"],
       ]) {
@@ -58,7 +61,9 @@ for (const [width, height] of [
               ? "settings"
               : ["spread", "toolbar", "search"].includes(surface)
                 ? "read-1"
-                : surface),
+                : surface === "empty"
+                  ? "library"
+                  : surface),
         );
         if (surface === "toolbar" || surface === "search") {
           await page.locator(".reading-layer").focus();
@@ -145,9 +150,11 @@ for (const [width, height] of [
             ? ".type-specimen"
             : ["settings", "language", "storage"].includes(surface)
               ? ".preferences"
-              : surface === "library"
-                ? ".wall-select"
-                : "foliate-paginator iframe";
+              : surface === "empty"
+                ? ".library-empty"
+                : surface === "library"
+                  ? ".wall-select"
+                  : "foliate-paginator iframe";
         await expect(page.locator(target).first()).toBeVisible();
         await page.waitForLoadState("networkidle");
         await page.evaluate(async () => {

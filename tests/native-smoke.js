@@ -78,7 +78,7 @@
     await sleep(60);
   };
   try {
-    await until(() => query(".book-wall"), "library");
+    await until(() => query(".studio-heading"), "library");
     const initial = await ipc("catalog");
     await note("catalog " + initial.length);
     if (initial.length) {
@@ -93,6 +93,8 @@
       );
     }
     if (!initial.length) {
+      if (!query(".library-empty") || query(".wall-item"))
+        throw Error("Expected an empty library on first launch");
       if (document.documentElement.lang !== "en")
         throw Error("Expected English on first launch");
       await click('button[title="Settings"]');
@@ -212,12 +214,98 @@
     const input = query("#import-files");
     input.files = inputFiles.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
+    const destination = query("#import-folder");
+    destination.focus();
+    destination.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    (await until(() => button("新建分类"), "new collection")).click();
+    const field = await until(
+      () => query(".collection-editor input"),
+      "collection name",
+    );
+    if (
+      field.getAttribute("autocapitalize") !== "none" ||
+      field.getAttribute("autocorrect") !== "off"
+    )
+      throw Error(
+        "Expected literal input for collection names: " + field.outerHTML,
+      );
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    ).set.call(field, "iOS 笔记");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await click(".collection-editor [type=submit]");
+    await until(
+      () => query("#import-folder")?.textContent === "iOS 笔记",
+      "select new collection",
+    );
+    async function deleteFromCollectionMenu() {
+      (
+        await until(() => query(".collection-more"), "collection actions")
+      ).dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await click(".collection-actions .destructive");
+    }
+    await deleteFromCollectionMenu();
+    await until(
+      () => destination.textContent === "全部分类",
+      "clear deleted import destination",
+    );
+    await click(".collection-removal button");
+    await until(
+      () => destination.textContent === "iOS 笔记",
+      "restore import destination",
+    );
     (await until(() => button("导入 3 本"), "queue")).click();
     await until(() => !query(".app-modal"), "commit native import");
     const records = (await ipc("catalog"))
       .filter((r) => r.key.startsWith("books/"))
       .map((r) => JSON.parse(r.value));
-    if (records.length !== 3) throw Error("Missing SQLite book records");
+    if (
+      records.length !== 3 ||
+      records.some((book) => book.folder !== "iOS 笔记")
+    )
+      throw Error(
+        "Expected all three SQLite book records in the new collection",
+      );
+    const filter = query("#collection-filter");
+    filter.focus();
+    filter.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await deleteFromCollectionMenu();
+    await until(
+      () => filter.textContent === "全部分类",
+      "clear deleted collection filter",
+    );
+    const detached = (await ipc("catalog")).filter((row) =>
+      row.key.startsWith("books/"),
+    );
+    if (
+      detached.length !== 3 ||
+      detached.some((row) => JSON.parse(row.value).folder !== "")
+    )
+      throw Error("Expected all books to survive without a collection");
+    (await until(() => button("撤销"), "undo collection removal")).click();
+    await until(
+      () => filter.textContent === "iOS 笔记" && query(".wall-item"),
+      "restore collection",
+    );
     for (const book of records.sort((a, b) =>
       a.type === "MD" ? 1 : b.type === "MD" ? -1 : 0,
     )) {
