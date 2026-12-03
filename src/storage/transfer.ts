@@ -16,11 +16,38 @@ function localizedText(value: unknown): string {
     ].find((v): v is string => typeof v === "string") ?? ""
   );
 }
+const bookFormats = new Map<string, Format>([
+  ["epub", "EPUB"],
+  ["pdf", "PDF"],
+  ["md", "MD"],
+  ["markdown", "MD"],
+]);
+export const bookExtensions = [...bookFormats.keys()];
+
 export function format(name: string): Format | undefined {
-  const ext = name.split(".").pop()?.toLowerCase();
-  if (ext === "epub") return "EPUB";
-  if (ext === "pdf") return "PDF";
-  if (ext === "md" || ext === "markdown") return "MD";
+  const dot = name.lastIndexOf(".");
+  return dot < 0
+    ? undefined
+    : bookFormats.get(name.slice(dot + 1).toLowerCase());
+}
+
+export async function pickDesktopBooks(): Promise<File[]> {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const paths = await open({
+    title: t("import.choose"),
+    filters: [{ name: "EPUB, PDF, Markdown", extensions: bookExtensions }],
+    multiple: true,
+    fileAccessMode: "scoped",
+  });
+  const selected: File[] = [];
+  if (!paths) return selected;
+  const { basename } = await import("@tauri-apps/api/path");
+  const { readFile } = await import("@tauri-apps/plugin-fs");
+  for (const path of paths) {
+    const name = await basename(path);
+    selected.push(new File([await readFile(path)], name, { lastModified: 0 }));
+  }
+  return selected;
 }
 export async function importBooks(pending: File[], folder: string) {
   const entries: Book[] = [];
