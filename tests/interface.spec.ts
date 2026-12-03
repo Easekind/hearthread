@@ -158,6 +158,8 @@ test("system appearance and typography sliders persist between surfaces", async 
     page.getByRole("button", { name: "字体，" + selectedFont }),
   ).toBeVisible();
   const preview = page.locator(".type-specimen p").first();
+  await expect(preview).toHaveCSS("font-size", "16px");
+  await expect(preview).toHaveCSS("line-height", "24px");
   const previewFamily = await preview.evaluate(
     (p) => getComputedStyle(p).fontFamily,
   );
@@ -198,7 +200,8 @@ test("system appearance and typography sliders persist between surfaces", async 
   await expect(
     page.getByRole("button", { name: "字体，系统默认" }),
   ).toBeVisible();
-  await expect(size).toHaveAttribute("aria-valuenow", "20");
+  await expect(size).toHaveAttribute("aria-valuenow", "16");
+  await expect(leading).toHaveAttribute("aria-valuenow", "1.5");
 });
 
 test("native font dialog filters imports and replacements", async ({

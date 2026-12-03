@@ -827,6 +827,22 @@ for (const [id, file, mimeType] of [
 test("瓦尔登湖双屏跨章时反复打开目录保留选中的章首", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  // Pin the layout that puts the opening of “阅读” on the right of a spread.
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const store = Reflect.get(window, "__TAURI_INTERNALS__");
+    const key = "profiles/local/settings";
+    const settings = (await store.invoke("catalog")).find(
+      (row: { key: string }) => row.key === key,
+    );
+    const value = { ...JSON.parse(settings.value), size: 20, leading: 1.95 };
+    await store.invoke("commit", {
+      changes: [
+        { key, value: JSON.stringify(value), expected: settings.version },
+      ],
+    });
+  });
+  await page.goto("about:blank");
   await page.goto("/#read-1");
   await tools(page);
   await page.getByRole("button", { name: "阅读排版", exact: true }).click();
