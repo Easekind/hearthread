@@ -21,7 +21,7 @@ import { patchPrefs } from "../storage/catalog";
 import { files, type LibraryLocation } from "../storage/files";
 import { useCustomFontName } from "./useCustomFontName";
 import { useSheet } from "./useSheet";
-import type { Notify } from "../library/Dialogs";
+import type { Notify } from "./Toast";
 const symbols = {
   appearance: "sun",
   reading: "book",

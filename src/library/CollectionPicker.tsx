@@ -10,7 +10,7 @@ interface Props {
   value: string;
   change: (name: string) => void;
   save: (previous: string, name: string) => Promise<void>;
-  remove?: (name: string) => Promise<void>;
+  remove: (name: string) => Promise<void>;
   disabled?: boolean;
 }
 
@@ -126,7 +126,7 @@ function CollectionActions({
   open: boolean;
   setOpen: (open: boolean) => void;
   rename: () => void;
-  remove?: () => void;
+  remove: () => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -165,14 +165,12 @@ function CollectionActions({
               {t("action.rename")}
             </button>
           </Dropdown.Item>
-          {remove && (
-            <Dropdown.Item asChild onSelect={remove}>
-              <button type="button" className="destructive">
-                <Icon name="trash" />
-                {t("action.delete")}
-              </button>
-            </Dropdown.Item>
-          )}
+          <Dropdown.Item asChild onSelect={remove}>
+            <button type="button" className="destructive">
+              <Icon name="trash" />
+              {t("action.delete")}
+            </button>
+          </Dropdown.Item>
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>
@@ -336,14 +334,11 @@ export function CollectionPicker({
                         );
                       }}
                       rename={() => setEdit(name)}
-                      remove={
-                        remove &&
-                        (() => {
-                          setOpen(false);
-                          setActions(null);
-                          void remove(name);
-                        })
-                      }
+                      remove={() => {
+                        setOpen(false);
+                        setActions(null);
+                        void remove(name);
+                      }}
                     />
                   </div>
                 )}

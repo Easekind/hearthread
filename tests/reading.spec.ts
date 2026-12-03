@@ -93,6 +93,7 @@ test("Markdown file import, search, resume, deduplication and byte-for-byte expo
   const download = page.waitForEvent("download");
   await page.getByText("导出原文件", { exact: true }).click();
   expect(await readFile((await (await download).path())!)).toEqual(file.buffer);
+  await expect(page.locator(".toast")).toHaveText("已导出 1 本书");
 });
 test("EPUB repagination, contents and CFI resume", async ({ page }) => {
   const file = {

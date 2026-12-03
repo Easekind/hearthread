@@ -250,3 +250,44 @@ test("native font dialog filters imports and replacements", async ({
   const expected = [{ name: "字体文件", extensions: ["otf", "ttf", "woff2"] }];
   expect(filters).toEqual([expected, expected]);
 });
+
+test("批量移动和导出在完成后显示统一提示", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "管理藏书" }).click();
+  await page.getByRole("button", { name: "全选", exact: true }).click();
+  const count = await page.getByRole("checkbox", { checked: true }).count();
+  expect(count).toBeGreaterThan(1);
+  const operations = page.locator(".selection-ops");
+  await operations.getByRole("button", { name: "移动" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "移动", exact: true })
+    .click();
+  const toast = page.locator("#toast-root .toast");
+  await expect(toast).toHaveText(`已将 ${count} 本书移动到「全部分类」`);
+
+  // Cancel the first save picker, then let the next one save the ZIP.
+  await page.evaluate(() => {
+    const native = Reflect.get(window, "__TAURI_INTERNALS__");
+    const invoke = native.invoke;
+    native.invoke = (...args: unknown[]) => {
+      if (args[0] === "plugin:dialog|save") {
+        native.invoke = invoke;
+        console.info("cancelled book export");
+        return Promise.resolve(null);
+      }
+      return invoke(...args);
+    };
+  });
+  const cancel = page.waitForEvent(
+    "console",
+    (message) => message.text() === "cancelled book export",
+  );
+  await operations.getByRole("button", { name: "导出" }).click();
+  await cancel;
+  await expect(page.locator("#toast-root")).not.toContainText("已导出");
+  const download = page.waitForEvent("download");
+  await operations.getByRole("button", { name: "导出" }).click();
+  expect((await download).suggestedFilename()).toBe("hearthread-books.zip");
+  await expect(toast).toHaveText(`已导出 ${count} 本书`);
+});

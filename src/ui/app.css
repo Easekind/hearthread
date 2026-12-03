@@ -13,14 +13,11 @@
 }
 .app-modal {
   position: fixed;
-  z-index: 501;
+  z-index: calc(var(--z-modal) + 6);
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   margin: 0;
-}
-.modal-backdrop {
-  z-index: 500;
 }
 .import-cover {
   display: block;

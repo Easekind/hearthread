@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { Toast, type Notice, type Notify } from "./ui/Toast";
 import {
   Suspense,
   lazy,
@@ -19,7 +20,7 @@ import {
 import { useResolvedTheme } from "./ui/useResolvedTheme";
 import { Brand, Icon, Tool, useObjectUrl } from "./ui/controls";
 import { Shelf, type Action } from "./library/Shelf";
-import { LibraryDialog, type Notify } from "./library/Dialogs";
+import { LibraryDialog } from "./library/Dialogs";
 import type { Book } from "./model";
 import { exportBooks } from "./storage/transfer";
 const Reader = lazy(() => import("./reader/Reader")),
@@ -42,57 +43,20 @@ export default function App() {
   const [dialog, setDialog] = useState<{ kind: Action; books: Book[] } | null>(
       null,
     ),
-    [notice, setNotice] = useState<{
-      text: string;
-      undo?: () => void | Promise<void>;
-    } | null>(null);
+    [notice, setNotice] = useState<Notice | null>(null);
   const search = useRef<HTMLInputElement>(null),
     composingSearch = useRef(false),
     searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
-    returnTo = useRef<HTMLElement | null>(null),
-    noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    returnTo = useRef<HTMLElement | null>(null);
   const active = hash.startsWith("read-")
       ? data.books.find((b) => b.id === hash.slice(5) && !b.deleted)
       : undefined,
     settings = hash === "settings",
     layer = !!active || settings;
   const notify: Notify = useCallback((text, undo) => {
-    clearTimeout(noticeTimer.current);
     setNotice({ text, undo });
   }, []);
-  useEffect(() => {
-    if (!notice) return;
-    let remaining = notice.undo ? 8000 : 4500,
-      start = 0;
-    const node = document.querySelector<HTMLElement>(".toast")!;
-    const stop = () => {
-      clearTimeout(noticeTimer.current);
-      if (start) remaining -= performance.now() - start;
-      start = 0;
-    };
-    const resume = () => {
-      stop();
-      if (document.hidden || node.matches(":focus-within,:hover")) return;
-      start = performance.now();
-      noticeTimer.current = setTimeout(() => setNotice(null), remaining);
-    };
-    const visibility = () => (document.hidden ? stop() : resume());
-    const blur = () => queueMicrotask(resume);
-    resume();
-    node.addEventListener("mouseenter", stop);
-    node.addEventListener("mouseleave", resume);
-    node.addEventListener("focusin", stop);
-    node.addEventListener("focusout", blur);
-    document.addEventListener("visibilitychange", visibility);
-    return () => {
-      stop();
-      node.removeEventListener("mouseenter", stop);
-      node.removeEventListener("mouseleave", resume);
-      node.removeEventListener("focusin", stop);
-      node.removeEventListener("focusout", blur);
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, [notice]);
+  const dismissNotice = useCallback(() => setNotice(null), []);
   const close = useCallback(() => {
     history.replaceState(null, "", "#library");
     setHash("library");
@@ -201,9 +165,14 @@ export default function App() {
       if (folder === name) setFolder((current) => current || name);
     };
   }
-  function action(kind: Action, books: Book[] = []) {
+  async function action(kind: Action, books: Book[] = []) {
     if (kind === "export") {
-      void exportBooks(books).catch((e) => notify(String(e)));
+      try {
+        if (await exportBooks(books))
+          notify(t("notice.exported", { count: books.length }));
+      } catch (e) {
+        notify(String(e));
+      }
       return;
     }
     setDialog({ kind, books });
@@ -262,6 +231,9 @@ export default function App() {
       drawerSize ? setMobile((v) => !v) : setCompact((v) => !v),
     expanded = drawerSize ? mobile : !compact,
     label = expanded ? t("nav.collapse") : t("nav.expand");
+  const toast = (
+    <Toast notice={notice} dismiss={dismissNotice} notify={notify} />
+  );
   return (
     <>
       <div className="app-root" id="app">
@@ -427,6 +399,7 @@ export default function App() {
       {dialog && (
         <LibraryDialog
           {...dialog}
+          toast={toast}
           data={data}
           folder={folder}
           notify={notify}
@@ -440,28 +413,7 @@ export default function App() {
           }}
         />
       )}
-      <div id="toast-root" role="status" aria-live="polite">
-        {notice && (
-          <div className="toast">
-            <span
-              className={notice.undo ? "collection-notice" : undefined}
-              title={notice.undo ? notice.text : undefined}
-            >
-              {notice.text}
-            </span>
-            {notice.undo && (
-              <button
-                onClick={async () => {
-                  await notice.undo?.();
-                  setNotice(null);
-                }}
-              >
-                {t("action.undo")}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      {!dialog && toast}
     </>
   );
 }

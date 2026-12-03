@@ -489,8 +489,6 @@ html[data-input=keyboard] .collection-row:focus-within .collection-more {display
 .file-drop strong {font-size:.96rem}.file-drop>span:last-child {font-size:.77rem;color:var(--color-muted)}
 .file-review ul {list-style:none;margin:0;padding:0;max-height:160px;overflow:auto}
 .file-review li,.destination {display:flex;align-items:center;gap:9px;color:var(--color-ink);font-size:.85rem}
-.collection-removal:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82rem;color:var(--color-muted)}
-.collection-removal button {flex:none}
 .file-review li {padding:5px 0;border-bottom:1px solid var(--material-edge)}
 .file-review small {white-space:nowrap;color:var(--color-muted)}.file-name {flex:1;min-width:0;overflow-wrap:anywhere}
 .library-dialog .modal-actions {padding-top:16px;border-top:1px solid var(--material-edge);gap:8px}
@@ -785,7 +783,7 @@ button[aria-haspopup=menu][aria-expanded=true] {background:var(--color-paper-2)}
 .list-view small {display:block;margin-top:3px;font-size:.75rem;line-height:1.4;color:var(--color-muted)}
 .list-view .title-cell {min-width:0}
 .list-view .title-cell>button {min-width:0;text-align:start;overflow-wrap:anywhere}
-.list-view [data-select] {accent-color:var(--brand-thread)}
+.list-view input[type="checkbox"] {accent-color:var(--brand-thread)}
 :where(.studio,.modal,.library-drawer,.reading-room,.library-popup) button:focus-visible,
 .reading-tools-access:focus-visible {outline:2px solid var(--room-accent,var(--brand-thread));outline-offset:2px}
 :where(.studio,.library-drawer,.modal,.reading-room) button:not(.wall-select) {touch-action:manipulation}
@@ -1765,7 +1763,7 @@ function toggleCollectionActions(button) {
   actions.setAttribute('role','menu');
   actions.setAttribute('aria-label',name+'的操作');
   actions.innerHTML=`<button type="button" role="menuitem" data-edit-folder="${esc(name)}">${icon('edit')}重命名</button>
-    ${popupAnchor.id!=='move-folder'?`<button type="button" role="menuitem" class="destructive" data-remove-folder="${esc(name)}">${icon('trash')}删除</button>`:''}`;
+    <button type="button" role="menuitem" class="destructive" data-remove-folder="${esc(name)}">${icon('trash')}删除</button>`;
   entry.append(actions);
   button.setAttribute('aria-expanded','true');
   actions.showPopover();
@@ -1879,12 +1877,7 @@ function removeCollection(name,destination) {
     refreshFilter();
   }
   const message=collectionNotice('已删除分类「'+name+'」');
-  if (destination) {
-    const notice=destination.closest('.import-workbench').querySelector('.collection-removal');
-    notice.hidden=false;
-    notice.innerHTML=message+'<button type="button" class="button">撤销</button>';
-    notice.querySelector('button').onclick=()=>{notice.hidden=true;undo()};
-  } else toast(message,undo);
+  toast(message,undo);
 }
 
 function bookMenu(id, anchor) {
@@ -1894,7 +1887,6 @@ function bookMenu(id, anchor) {
     [['rename','edit','重命名'],['move','moveBook','移动到分类'],['export','exportBook','导出原文件']],
     [['delete','trash','删除']]
   ];
-  if (!book.pinned) groups[1].unshift(['pin','pin','置顶']);
   const body = groups.map(group=>group.map(([action,symbol,title])=>
     `<button role="menuitem" class="${action==='delete'?'destructive':''}" data-action="book-${action}" data-id="${id}">${icon(symbol)}${title}</button>`).join('')).join('<hr>');
   showPopup(anchor,book.title+' 的操作',body);
@@ -1907,7 +1899,7 @@ document.addEventListener('click', event => {
   if (parentMenu && !event.target.closest('.collection-actions')) closeCollectionActions(parentMenu);
   const remove=event.target.closest('[data-remove-folder]');
   if (remove) {
-    const destination=popupAnchor.id==='import-folder'?popupAnchor:null;
+    const destination=popupAnchor.dataset.libraryMenu==='field'?popupAnchor:null;
     closePopup();
     removeCollection(remove.dataset.removeFolder,destination);
     return;
@@ -2565,7 +2557,7 @@ function importModal() {
       <span>或拖放至此 · EPUB、PDF、Markdown</span></button>
     <div class="file-review" hidden><p class="queue-status" role="status"></p><ul aria-label="所选文件"></ul></div>
     <div class="destination">${icon('folder')}<span>导入到分类</span>${fieldMenu('import-folder','导入到分类',folderFilter)}</div>
-    <div class="collection-removal" role="status" hidden></div></div>`,
+    </div>`,
     '导入书籍','id="confirm-import" disabled');
   const panel = document.querySelector('.modal');
   panel.classList.add('import-panel');
@@ -2659,10 +2651,13 @@ function selectedBooksSummary(ids) {
 
 function moveModal(ids) {
   actionIds=ids;
+  const destination=ids.length===1?books.find(book=>book.id===ids[0]).folder:folderFilter;
   libraryDialog('移动到分类',`${selectedBooksSummary(ids)}
-    <div class="destination">${icon('folder')}<span>目标分类</span>${fieldMenu('move-folder','目标分类',folderFilter)}</div>`,
+    <div class="destination">${icon('folder')}<span>目标分类</span>${fieldMenu('move-folder','目标分类',destination)}</div>`,
     '移动','data-action="confirm-move"');
 }
+
+function previewExport(count) { toast('已导出 '+count+' 本书（设计预览）') }
 
 function deleteModal(ids) {
   actionIds=ids;
@@ -2675,10 +2670,10 @@ function deleteModal(ids) {
 function info(title,text){modal(title,`<p class="modal-intro">${text}</p>`,`<button type="button" class="button primary" data-action="modal-close">知道了</button>`)}
 const requestedSurface=location.hash.slice(1);
 const actions={
-'search':()=>navigate('search'),'grid':()=>{view='grid';batch=false;selected.clear();render()},'list':()=>{view='list';render()},'pinned':()=>{filter='pinned';render()},'batch':()=>{toggleManagement()},'select-all':()=>{const l=visibleBooks();if(l.every(b=>selected.has(b.id)))selected.clear();else l.forEach(b=>selected.add(b.id));render()},'bulk-move':()=>moveModal([...selected]),'bulk-delete':()=>deleteModal([...selected]),'bulk-export':()=>info('导出书籍',`将导出 ${selected.size} 个原始文件，保留原格式。正式版会打开系统保存位置选择器。`),'import':importModal,'demo-import':importResult,'import-result':importResult,'retry-import':()=>info('重新选择文件','正式版可重新选择一个有效 PDF 副本。当前设计稿不会读取文件。'),'modal-close':closeModal,
-'confirm-move':()=>{const to=document.querySelector('#move-folder').value;actionIds.forEach(id=>books.find(b=>b.id===id).folder=to);closeModal();batch=false;selected.clear();render();toast(collectionNotice('已移动到「'+(to||'全部分类')+'」'))},
+'search':()=>navigate('search'),'grid':()=>{view='grid';batch=false;selected.clear();render()},'list':()=>{view='list';render()},'pinned':()=>{filter='pinned';render()},'batch':()=>{toggleManagement()},'select-all':()=>{const l=visibleBooks();if(l.every(b=>selected.has(b.id)))selected.clear();else l.forEach(b=>selected.add(b.id));render()},'bulk-move':()=>moveModal([...selected]),'bulk-delete':()=>deleteModal([...selected]),'bulk-export':()=>previewExport(selected.size),'import':importModal,'demo-import':importResult,'import-result':importResult,'retry-import':()=>info('重新选择文件','正式版可重新选择一个有效 PDF 副本。当前设计稿不会读取文件。'),'modal-close':closeModal,
+'confirm-move':()=>{const to=document.querySelector('#move-folder').value;actionIds.forEach(id=>books.find(b=>b.id===id).folder=to);closeModal();batch=false;selected.clear();render();toast(collectionNotice('已将 '+actionIds.length+' 本书移动到「'+(to||'全部分类')+'」'))},
 'confirm-delete':()=>{const ids=[...actionIds];ids.forEach(id=>books.find(b=>b.id===id).deleted=true);closeModal();batch=false;selected.clear();render();toast('已从书库移除',()=>{ids.forEach(id=>books.find(b=>b.id===id).deleted=false);render()})},
-'book-open':e=>openBook(Number(e.dataset.id)),'book-pin':e=>{const b=books.find(b=>b.id===Number(e.dataset.id));b.pinned=!b.pinned;render();void 0},'book-move':e=>moveModal([Number(e.dataset.id)]),'book-delete':e=>deleteModal([Number(e.dataset.id)]),'book-export':()=>info('导出原文件','保留 EPUB、PDF 或 Markdown 原始格式。正式版会打开系统保存位置选择器。'),
+'book-open':e=>openBook(Number(e.dataset.id)),'book-move':e=>moveModal([Number(e.dataset.id)]),'book-delete':e=>deleteModal([Number(e.dataset.id)]),'book-export':()=>previewExport(1),
 'book-rename':renameBookDialog,
 'confirm-rename':()=>{const name=document.querySelector('#new-name').value.trim();if(!name){toast('名称不能为空');return}books.find(b=>b.id===actionIds[0]).title=name;closeModal();render();void 0},
 'toc':()=>{readerPanel=readerPanel==='toc'?'':'toc';render()},'typography':()=>{readerPanel=readerPanel==='type'?'':'type';render()},'reader-search':()=>{readerPanel='search';render();document.querySelector('#book-query')?.focus()},'panel-close':()=>{readerPanel='';render()},'paper-toggle':()=>{paper=paper==='dark'?'light':'dark';render()},'focus':()=>{focusMode=!focusMode;readerPanel='';render()},'prev':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:-innerHeight*.8,behavior:'auto'});return}chapter=Math.max(1,chapter-1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'next':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:innerHeight*.8,behavior:'auto'});return}chapter=Math.min(4,chapter+1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'reset-type':()=>{fontSize=20;leading=1.95;paper='light';render()},'scroll-mode':()=>toast('连续滚动 / 当前预览方式'),'page-mode':()=>info('分页阅读','正式版会支持分页与连续滚动，并在切换后保持文字位置。设计稿暂以章节切换预览阅读节奏。'),'pdf-scale':()=>info('PDF 页面显示','正式版提供适合宽度、适合页面、缩放与旋转；此处展示原始页面布局。'),'clear-search':()=>{query='';render();document.querySelector('#global-query')?.focus()},
@@ -2697,7 +2692,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('button,a,input,
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='global-query'){if(e.isComposing)return;refreshLibrarySearch(el.value)}if(el.id==='book-query'){passageQuery=el.value;document.querySelector('#book-results').innerHTML=documentResults(passageQuery)};if(el.id==='font-size'){fontSize=Number(el.value);document.querySelector('.reader').style.setProperty('--reader-size',fontSize+'px');document.querySelector('#font-value').textContent=fontSize+' px'}if(el.id==='line-height'){leading=Number(el.value);document.querySelector('.reader').style.setProperty('--reader-leading',leading);document.querySelector('#line-value').textContent=leading.toFixed(2)}});
 document.addEventListener('compositionend',e=>{if(e.target.id==='global-query')e.target.dispatchEvent(new Event('input',{bubbles:true}))});
 document.addEventListener('change',e=>{const el=e.target;if(el.id==='shelf-filter'){filter=el.value;selected.clear();render()}if(el.id==='sort'){sort=el.value;render()}if(el.id==='chapter-progress'){goToChapter(Number(el.value))}if(el.id==='reader-font')document.querySelector('.reading-content').style.fontFamily=el.value==='serif'?'var(--serif)':'var(--font)';if(el.id==='default-font-size'){fontSize=Number(el.value);toast('已调整默认字号 / 仅本次预览')}if(el.id==='settings-font')document.querySelector('.font-preview').style.fontFamily=el.value==='系统黑体'?'var(--font)':'var(--serif)';if(el.id==='locale')info('界面语言预览','完整翻译会在正式应用中提供。当前设计稿以简体中文为评审基准；语言切换不改变书籍原文。')});
-document.addEventListener('keydown',e=>{const modalEl=document.querySelector('.modal-backdrop:not([inert]) .modal');const trap=modalEl||document.querySelector('.layer-scroll')||(mobileNav?document.querySelector('.studio-nav'):null);if(e.key==='Tab'&&trap){const focusable=[...trap.querySelectorAll('button,input,select,a')].filter(el=>!el.disabled&&!el.closest('[inert]')&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).opacity!=='0');const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===trap)){last?.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===last){first?.focus();e.preventDefault()}}
+document.addEventListener('keydown',e=>{const modalEl=document.querySelector('.modal-backdrop:not([inert]) .modal');const trap=modalEl||document.querySelector('.layer-scroll')||(mobileNav?document.querySelector('.studio-nav'):null);if(e.key==='Tab'&&trap){const focusable=[...trap.querySelectorAll('button,input,select,a'),...document.querySelectorAll('#toast-root button')].filter(el=>!el.disabled&&!el.closest('[inert]')&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).opacity!=='0');const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===trap)){last?.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===last){first?.focus();e.preventDefault()}}
  if(e.key==='Escape'){if(mobileNav){mobileNav=false;render();document.querySelector('[data-action=toggle-nav]')?.focus();return}e.preventDefault();if(modalEl){closeModal();return}if(document.querySelector('.menu:not([inert])')){document.querySelector('#menu-root').innerHTML='';return}if(readerPanel){toggleReadingPanel('');return}if(readingOpen&&!focusMode){setReadingTools(false);return}if(readingOpen||libraryPanel){closeLibraryLayer();return}if(query){query='';render();document.querySelector('#global-query').focus()}return}
  const typing=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName);if(!typing&&!modalEl&&!readingOpen&&!libraryPanel&&document.querySelector('.book-wall')&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();stepBook(e.key==='ArrowRight'?1:-1)}if(!modalEl&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();navigate('search')}if(!modalEl&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='o'){e.preventDefault();importModal()}if(readingOpen&&!modalEl){if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='f'){e.preventDefault();if(readerPanel==='search'){const input=document.querySelector('#book-query');input.focus();input.select()}else actions['reader-search']()}if(!typing&&!modalEl&&e.key==='ArrowRight'){e.preventDefault();actions.next()}if(!typing&&!modalEl&&e.key==='ArrowLeft'){e.preventDefault();actions.prev()}}});
 
