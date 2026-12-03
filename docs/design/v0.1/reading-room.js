@@ -25,6 +25,9 @@ customElements.define('edition-pages', class extends HTMLElement {
     });
     pager.addEventListener('relocate',({detail})=>{
       if(!this.isConnected)return;
+      const dock=this.closest('.reader').querySelector('.room-navigation');
+      dock.querySelector('[data-action="prev"]').disabled=pager.atStart;
+      dock.querySelector('[data-action="next"]').disabled=pager.atEnd;
       chapter=detail.index+1;
       chapterMemory.set(activeBook,chapter);
       void pager.getPageRange().then(range=>{

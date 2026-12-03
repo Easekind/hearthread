@@ -281,6 +281,7 @@ export default function BookView(props: EngineProps) {
         const section = p.section?.current ?? 0;
         if (activeHit) highlightHit(node, activeHit);
         const renderer = node.renderer;
+        const { atStart, atEnd } = renderer;
         if (renderer.getPageRange) {
           const request = ++pageRequest;
           latest.current.pages([]);
@@ -314,6 +315,8 @@ export default function BookView(props: EngineProps) {
         }
         if (format === "PDF") {
           latest.current.position({
+            atStart,
+            atEnd,
             index: section,
             location: String(section + 1),
             chapter: "",
@@ -359,6 +362,8 @@ export default function BookView(props: EngineProps) {
           location = String(range ? book.textPosition.fractionAt(range) : 0);
         }
         latest.current.position({
+          atStart,
+          atEnd,
           location,
           chapter: toc[index]?.label ?? "",
           progress: Math.round((p.fraction || 0) * 100),

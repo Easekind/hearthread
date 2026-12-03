@@ -56,6 +56,8 @@ export interface EpubView extends HTMLElement {
   prev(): Promise<void>;
   next(): Promise<void>;
   renderer: HTMLElement & {
+    readonly atStart: boolean;
+    readonly atEnd: boolean;
     getPageRange?(
       fontKey?: string,
       prepare?: (doc: Document) => void,

@@ -700,8 +700,8 @@ edition-pages foliate-paginator::part(container),.book-surface .reflowable::part
 }
 
 /* Search stays reachable while the chapter groups scroll independently. */
-.room-panel.panel-search {display:flex;flex-direction:column;width:min(392px,calc(100% - 24px));overflow:hidden}
-.panel-search #book-results {overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin}
+.room-panel.panel-search {display:flex;flex-direction:column;width:min(392px,calc(100% - 24px));height:32rem;overflow:hidden}
+.panel-search #book-results {overflow:auto;overscroll-behavior:contain;min-height:0;margin-block-start:12px;padding-inline-end:8px;scrollbar-width:thin}
 .panel-search .room-search {flex:none}
 .search-group {margin:10px 0 2px}
 .search-group summary {display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;font-size:.84rem;font-weight:650}

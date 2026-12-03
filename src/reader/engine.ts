@@ -12,6 +12,8 @@ export interface SearchHit {
   anchor(doc: Document): Range | null;
 }
 export interface Position {
+  atStart: boolean;
+  atEnd: boolean;
   location: string;
   chapter: string;
   progress: number;
