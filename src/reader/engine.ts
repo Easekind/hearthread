@@ -12,6 +12,8 @@ export interface SearchHit {
   anchor(doc: Document): Range | null;
 }
 export interface Position {
+  atStart: boolean;
+  atEnd: boolean;
   location: string;
   chapter: string;
   progress: number;
@@ -27,7 +29,6 @@ export interface EngineProps {
   book: Book;
   prefs: Preferences;
   source: string;
-  wide: boolean;
   ready(api: ReaderEngine, contents: Destination[]): void;
   pages(range: number[]): void;
   position(p: Position): void;

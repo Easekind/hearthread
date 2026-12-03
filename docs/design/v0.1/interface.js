@@ -8,8 +8,6 @@ Object.assign(paths,{
   exportBook:'M12 15V3 M8 7l4-4 4 4 M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
   language:'M3 5h12 M9 3v2 M13 5c-1 5-4 9-9 12 M6 9c1.5 3 4 5.5 7 7 M14 21l4-11 4 11 M15.5 17h5',
   keyboard:'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6 9h.5 M10 9h.5 M14 9h.5 M18 9h.5 M6 12h.5 M10 12h.5 M14 12h.5 M18 12h.5 M8 15h8',
-  fitWidth:'M3 4v16 M21 4v16 M5 12h14 M8 9l-3 3 3 3 M16 9l3 3-3 3',
-  fitPage:'M6 3h9l4 4v14H6z M15 3v5h4',
   storage:'M3 14l3-9h12l3 9v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 14h18 M16 17h2',
   info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M12 11v5 M12 7.5v.2',
   previous:'M14.5 5.5 8 12l6.5 6.5',next:'M9.5 5.5 16 12l-6.5 6.5',

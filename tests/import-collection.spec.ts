@@ -257,3 +257,52 @@ test("取消导入后仍可从 toast 撤销分类删除", async ({ page }) => {
   await page.locator("#collection-filter").click();
   await expect(page.getByRole("menuitemradio", { name: "笔记" })).toBeVisible();
 });
+
+test("桌面选择器按书籍扩展名筛选并保留多选结果", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".library-empty button").click();
+  const options: unknown[] = [];
+  await page.exposeFunction("chooseTestBooks", (value: unknown) => {
+    options.push(value);
+    return options.length === 1 ? ["/books/A.MD", "/books/B.markdown"] : null;
+  });
+  await page.evaluate(() => {
+    const native = Reflect.get(window, "__TAURI_INTERNALS__");
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        ...native,
+        invoke(
+          command: string,
+          args: { options: unknown; path: string },
+          extra?: unknown,
+        ) {
+          if (command === "plugin:dialog|open")
+            return Reflect.get(window, "chooseTestBooks")(args.options);
+          if (command === "plugin:path|basename")
+            return args.path.split("/").pop();
+          if (command === "plugin:fs|read_file")
+            return new TextEncoder().encode(args.path).buffer;
+          return native.invoke(command, args, extra);
+        },
+      },
+    });
+  });
+  const choose = page.getByRole("button", { name: /选择书籍文件/ });
+  await choose.click();
+  const queue = page.getByRole("list", { name: "所选文件" });
+  await expect(queue.getByRole("listitem")).toHaveCount(2);
+  await choose.click();
+  await expect(choose).toBeEnabled();
+  expect(options).toHaveLength(2);
+  expect(options[0]).toMatchObject({
+    multiple: true,
+    filters: [{ extensions: ["epub", "pdf", "md", "markdown"] }],
+  });
+  await page.getByRole("button", { name: "导入 2 本", exact: true }).click();
+  await expect(page.locator(".wall-title")).toHaveCount(2);
+  expect((await page.locator(".wall-title").allTextContents()).sort()).toEqual([
+    "A",
+    "B",
+  ]);
+});

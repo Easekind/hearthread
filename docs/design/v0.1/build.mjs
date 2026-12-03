@@ -14,6 +14,11 @@ replace(
   "<title>hearthread · 书库 v0.1</title>",
 );
 replace("shellTheme='dark'", "shellTheme='light'");
+replace("fontSize=20,leading=1.95", "fontSize=16,leading=1.5");
+replace("fontSize=20;leading=1.95", "fontSize=16;leading=1.5");
+replace("var(--reader-size,20px)", "var(--reader-size,16px)");
+replace("var(--reader-leading,1.95)", "var(--reader-leading,1.5)");
+html = html.replace(/'pdf-scale':\(\)=>info\([^\n]*?\),/, "");
 // Keep the inherited button interactions exclusive to actionable controls.
 replace("button:hover{background:var(--color-paper-2)}", "");
 // Button hover colors must match the pointer on the first frame.

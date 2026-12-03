@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { t } from "../i18n";
 import { type ReactNode, useRef, useState } from "react";
 import { CollectionPicker } from "./CollectionPicker";
@@ -5,7 +6,12 @@ import type { Action } from "./Shelf";
 import type { Book, Catalog } from "../model";
 import { Button, Icon, Modal, Tool } from "../ui/controls";
 import { patchBooks } from "../storage/catalog";
-import { format, importBooks } from "../storage/transfer";
+import {
+  bookExtensions,
+  format,
+  importBooks,
+  pickDesktopBooks,
+} from "../storage/transfer";
 import type { Notify } from "../ui/Toast";
 export function LibraryDialog({
   toast,
@@ -50,7 +56,7 @@ export function LibraryDialog({
     delete: t("dialog.delete"),
     export: t("dialog.export"),
   }[kind];
-  function stage(files: FileList | null) {
+  function stage(files: FileList | File[] | null) {
     if (!files) return;
     const selected = Array.from(files);
     setQueue((q) => [
@@ -65,6 +71,21 @@ export function LibraryDialog({
           ),
       ),
     ]);
+  }
+  async function chooseBooks() {
+    if (!isTauri() || /Android|Mobile/i.test(navigator.userAgent)) {
+      input.current?.click();
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      stage(await pickDesktopBooks());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
   }
   async function changeDestinationCollection(change: () => Promise<void>) {
     setBusy(true);
@@ -209,7 +230,12 @@ export function LibraryDialog({
             type="file"
             ref={input}
             id="import-files"
-            accept=".epub,.pdf,.md,.markdown"
+            accept={[
+              ...bookExtensions.map((ext) => "." + ext),
+              "application/epub+zip",
+              "application/pdf",
+              "text/markdown",
+            ].join(",")}
             multiple
             hidden
             onChange={(e) => {
@@ -219,7 +245,8 @@ export function LibraryDialog({
           />
           <button
             className={"file-drop " + (over ? "over" : "")}
-            onClick={() => input.current?.click()}
+            disabled={busy}
+            onClick={chooseBooks}
           >
             <span className="drop-symbol">
               <Icon name="importBook" />

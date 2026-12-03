@@ -89,8 +89,7 @@ export default function BookView(props: EngineProps) {
     };
     if (renderer.localName === "foliate-fxl") {
       set("spread", dual ? "both" : "none");
-      if (latest.current.book.type === "PDF")
-        set("zoom", latest.current.wide ? "fit-width" : "fit-page");
+      if (latest.current.book.type === "PDF") set("zoom", "fit-page");
     } else {
       const width = host.current.clientWidth;
       const columns = dual ? 2 : 1;
@@ -113,7 +112,7 @@ export default function BookView(props: EngineProps) {
     const observer = new ResizeObserver(applyLayout);
     observer.observe(host.current!);
     return () => observer.disconnect();
-  }, [props.prefs.pageLayout, props.wide]);
+  }, [props.prefs.pageLayout]);
   useEffect(() => {
     // A two-page spread can contain several headings. If the reader chose a
     // particular one, keep it visible when that spread becomes a single page.
@@ -281,6 +280,7 @@ export default function BookView(props: EngineProps) {
         const section = p.section?.current ?? 0;
         if (activeHit) highlightHit(node, activeHit);
         const renderer = node.renderer;
+        const { atStart, atEnd } = renderer;
         if (renderer.getPageRange) {
           const request = ++pageRequest;
           latest.current.pages([]);
@@ -314,6 +314,8 @@ export default function BookView(props: EngineProps) {
         }
         if (format === "PDF") {
           latest.current.position({
+            atStart,
+            atEnd,
             index: section,
             location: String(section + 1),
             chapter: "",
@@ -359,6 +361,8 @@ export default function BookView(props: EngineProps) {
           location = String(range ? book.textPosition.fractionAt(range) : 0);
         }
         latest.current.position({
+          atStart,
+          atEnd,
           location,
           chapter: toc[index]?.label ?? "",
           progress: Math.round((p.fraction || 0) * 100),

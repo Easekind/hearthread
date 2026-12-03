@@ -36,20 +36,19 @@ export default function Reader({
   const [source, setSource] = useState(""),
     [error, setError] = useState(""),
     [tools, show] = useState(false),
-    [panel, setPanel] = useState(""),
-    [wide, setWide] = useState(false);
+    [panel, setPanel] = useState("");
   const [toc, setToc] = useState<Destination[]>([]),
     [pages, setPages] = useState<number[]>([]),
-    [index, setIndex] = useState(0),
+    [current, setCurrent] = useState<Position>(),
     [query, setQuery] = useState(""),
-    [results, setResults] = useState<SearchHit[]>([]),
-    [searching, setSearching] = useState(false),
+    [results, setResults] = useState<{ term: string; hits: SearchHit[] }>(),
     [ready, setReady] = useState(false);
   const layer = useRef<HTMLElement>(null),
     engine = useRef<ReaderEngine | null>(null),
     pending = useRef<Position | undefined>(undefined),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const initial = useRef(book).current;
+  const index = current?.index ?? 0;
   const fail = (e: unknown) =>
     setError(e instanceof Error ? e.message : String(e));
   const lastSave = useRef<Promise<void>>(Promise.resolve());
@@ -68,7 +67,7 @@ export default function Reader({
     return lastSave.current;
   }
   function position(p: Position) {
-    setIndex(p.index);
+    setCurrent(p);
     pending.current = p;
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 200);
@@ -149,7 +148,7 @@ export default function Reader({
       }
       if (
         (e.target as Element)?.closest?.(
-          "input,select,textarea,button,a,[role=slider]",
+          "input,select,textarea,button,a,summary,[role=slider]",
         )
       )
         return;
@@ -165,32 +164,29 @@ export default function Reader({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [panel, close]);
+  const term = query.trim();
+  const searching = !!term && results?.term !== term;
   useEffect(() => {
-    const abort = new AbortController();
-    setResults([]);
-    if (!ready || panel !== "search" || !query.trim()) {
-      setSearching(false);
+    if (!ready || panel !== "search" || !term) {
+      setResults(undefined);
       return;
     }
-    setSearching(true);
+    const abort = new AbortController();
     const id = setTimeout(() => {
       engine.current
-        ?.search(query.trim(), abort.signal)
-        .then((r) => {
-          if (!abort.signal.aborted) setResults(r);
+        ?.search(term, abort.signal)
+        .then((hits) => {
+          if (!abort.signal.aborted) setResults({ term, hits });
         })
         .catch((e) => {
           if (!abort.signal.aborted) fail(e);
-        })
-        .finally(() => {
-          if (!abort.signal.aborted) setSearching(false);
         });
     }, 200);
     return () => {
       clearTimeout(id);
       abort.abort();
     };
-  }, [panel, query, ready]);
+  }, [panel, term, ready]);
   const paper = useResolvedTheme(prefs.paper);
   const canShowSpread = useSyncExternalStore(
     subscribeToViewport,
@@ -205,7 +201,6 @@ export default function Reader({
     book: initial,
     prefs: enginePrefs,
     source,
-    wide,
     position,
     toggle,
     fail,
@@ -251,7 +246,6 @@ export default function Reader({
       <main
         className={"reader reading-room " + (tools || error ? "" : "is-focus")}
         data-paper={paper}
-        data-pdf-wide={wide}
         data-page-layout={pageLayout}
         style={typeStyle(prefs)}
       >
@@ -337,6 +331,7 @@ export default function Reader({
               className="room-tool"
               label={t("reader.prev")}
               symbol="previous"
+              disabled={!ready || !current || current.atStart}
               onClick={() => engine.current?.turn(-1)}
             />
             <span className="page-position">{pageLabel}</span>
@@ -344,6 +339,7 @@ export default function Reader({
               className="room-tool"
               label={t("reader.next")}
               symbol="next"
+              disabled={!ready || !current || current.atEnd}
               onClick={() => engine.current?.turn(1)}
             />
           </div>
@@ -389,17 +385,6 @@ export default function Reader({
                       ))}
                     </div>
                   </div>
-                )}
-                {pdf && (
-                  <button
-                    className="pdf-fit"
-                    aria-label={t("reader.fit")}
-                    aria-pressed={wide}
-                    onClick={() => setWide((v) => !v)}
-                  >
-                    {wide ? t("reader.fitWidth") : t("reader.fitPage")}
-                    <Icon name={wide ? "fitWidth" : "fitPage"} />
-                  </button>
                 )}
                 {!pdf && (
                   <TypeControls
@@ -467,17 +452,21 @@ export default function Reader({
                     }}
                   />
                 </label>
-                <div id="book-results" aria-busy={searching}>
-                  {searching ? (
-                    <p>{t("reader.searching")}</p>
-                  ) : results.length ? (
+                <div
+                  key={results?.term}
+                  id="book-results"
+                  aria-busy={searching}
+                  inert={searching && !!results?.hits.length}
+                >
+                  {term && results?.hits.length ? (
                     <SearchResults
-                      key={query}
-                      hits={results}
+                      hits={results.hits}
                       choose={(hit) => go(hit.target, hit)}
                     />
+                  ) : searching ? (
+                    <p>{t("reader.searching")}</p>
                   ) : (
-                    query && <p>{t("reader.noMatches")}</p>
+                    term && <p>{t("reader.noMatches")}</p>
                   )}
                 </div>
               </>

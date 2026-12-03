@@ -30,8 +30,16 @@
   width: 100%;
   height: 100%;
 }
-.reader[data-paper="dark"] .pdf-surface foliate-view::part(filter) {
-  filter: invert(0.87) hue-rotate(180deg);
+.pdf-surface {
+  isolation: isolate;
+  background: var(--reader-paper);
+}
+.pdf-surface foliate-view {
+  mix-blend-mode: multiply;
+}
+.reader[data-paper="dark"] .pdf-surface foliate-view {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
 }
 .dialog-content [role="alert"] {
   color: var(--brand-thread);
