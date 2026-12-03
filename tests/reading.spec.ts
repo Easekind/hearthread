@@ -4,6 +4,7 @@ import { sampleTest as test, expect, type Page } from "./chinese-library";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { PNG } from "pngjs";
 import { createHash } from "node:crypto";
 async function upload(
   page: Page,
@@ -233,14 +234,36 @@ test("PDF opens original page, text layer and page search", async ({
   await expect(sheet(0).locator(".textLayer")).toContainText("Architecture");
   await tools(page);
   await page.getByRole("button", { name: "阅读显示", exact: true }).click();
+  await expect(page.getByLabel("切换 PDF 显示宽度")).toHaveCount(0);
+  const canvas = sheet(0).locator("canvas[width]");
+  async function expectPaper(color: string, index = 0) {
+    await expect(page.locator(".reader")).toHaveCSS("background-color", color);
+    const bounds = await sheet(index).locator("canvas[width]").boundingBox();
+    expect(bounds).toBeTruthy();
+    // Sample the displayed page margin, including the compositor's theme blend.
+    await expect
+      .poll(async () => {
+        const image = PNG.sync.read(
+          await page.screenshot({
+            clip: {
+              x: Math.ceil(bounds!.x + 4),
+              y: Math.ceil(bounds!.y + bounds!.height / 4),
+              width: 1,
+              height: 1,
+            },
+          }),
+        );
+        return "rgb(" + Array.from(image.data.subarray(0, 3)).join(", ") + ")";
+      })
+      .toBe(color);
+  }
+  await expectPaper("rgb(252, 251, 248)");
   await page.getByRole("button", { name: "跟随系统" }).click();
   await page.emulateMedia({ colorScheme: "dark" });
-  const canvas = sheet(0).locator("canvas");
-  const filteredFrame = frames.first();
-  await expect(filteredFrame).not.toHaveCSS("filter", "none");
+  await expectPaper("rgb(32, 34, 32)");
   await expect(page.locator("body")).not.toHaveClass(/theme-dark/);
   await page.reload();
-  await expect(filteredFrame).not.toHaveCSS("filter", "none");
+  await expectPaper("rgb(32, 34, 32)");
   await tools(page);
   await page.getByRole("button", { name: "阅读显示", exact: true }).click();
   await expect(page.getByRole("button", { name: "跟随系统" })).toHaveAttribute(
@@ -260,23 +283,21 @@ test("PDF opens original page, text layer and page search", async ({
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect(frames).toHaveCount(2);
   await expect(page.locator(".page-position")).toContainText("第 1–2 页");
+  await expectPaper("rgb(32, 34, 32)", 1);
   await page.getByRole("button", { name: "单屏", exact: true }).click();
   await expect(frames).toHaveCount(1);
   await page.getByRole("button", { name: "暖纸" }).click();
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator(".reader")).toHaveAttribute("data-paper", "paper");
-  await expect(filteredFrame).toHaveCSS("filter", "none");
+  await expectPaper("rgb(245, 239, 223)");
   await page.getByRole("button", { name: "关闭阅读显示" }).click();
   await page.getByRole("button", { name: "书内搜索", exact: true }).click();
   await page.getByLabel("搜索本书").fill("Architecture");
   await expect(page.locator("#book-results summary").first()).toBeVisible();
   await page.locator("#book-results button").first().click();
   await page.getByRole("button", { name: "阅读显示", exact: true }).click();
-  await page.getByLabel("切换 PDF 显示宽度").click();
-  await expect(page.locator(".reader")).toHaveAttribute(
-    "data-pdf-wide",
-    "true",
-  );
+  await page.getByRole("button", { name: "素白", exact: true }).click();
+  await expectPaper("rgb(252, 251, 248)");
 });
 
 test("fixed-layout EPUB respects page layout at tablet width", async ({
@@ -945,33 +966,6 @@ test("导入 EPUB 跨未读章节跳转后按实际排版累计页码", async ({
   await page.reload();
   await page.locator('[data-focus-book="' + id + '"]').dblclick();
   await expect(label).toHaveText("第 11 页");
-});
-
-test("适宽 PDF 用滚轮先读完原页，再翻到下一页", async ({ page }) => {
-  await page.goto("/#read-4");
-  await tools(page);
-  await page.getByRole("button", { name: "阅读显示", exact: true }).click();
-  await page.getByLabel("切换 PDF 显示宽度").click();
-  await page.getByRole("button", { name: "关闭阅读显示" }).click();
-  const renderer = page.locator("foliate-fxl");
-  const label = page.locator(".page-position");
-  await expect(renderer).toHaveAttribute("overflowing-y", "");
-  await page.mouse.move(700, 450);
-  await page.mouse.wheel(0, 180);
-  await expect
-    .poll(() => renderer.evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(0);
-  await expect(label).toHaveText("第 1 页");
-  await page.mouse.wheel(0, 8000);
-  await expect
-    .poll(() =>
-      renderer.evaluate(
-        (el) => el.scrollHeight - el.scrollTop - el.clientHeight,
-      ),
-    )
-    .toBeLessThanOrEqual(1);
-  await page.mouse.wheel(0, 160);
-  await expect(label).toHaveText("第 2 页");
 });
 
 test("连续滚轮输入和高速触摸滑动各翻一屏", async ({ page }) => {

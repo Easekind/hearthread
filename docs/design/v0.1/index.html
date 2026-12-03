@@ -660,9 +660,7 @@ html[data-input=keyboard] .collection-row:focus-within .collection-more {display
 @media(prefers-contrast:more){.room-dock,.room-panel,.pref-rows,.paper-choice {border-color:currentColor}}
 @media(prefers-reduced-motion:reduce){.room-tool:where(:enabled):active,.room-back:active,.paper-choice:active,.pref-action:active{scale:1}}
 .mini-shelf .book-cover {display:block;padding:0;gap:0}.mini-shelf .jacket-face {height:100%;width:100%}
-.pdf-fit {display:inline-flex;align-items:center;gap:5px;min-height:44px;padding-inline:9px;font:inherit;font-size:.78rem}.pdf-fit svg {width:12px}
-.reading-room[data-pdf-wide=true] .pdf-page {max-width:min(100%,1080px)}
-.reading-room[data-pdf-wide=false] .pdf-page {max-width:min(100%,max(340px,65dvh))}
+.reading-room .pdf-page {max-width:min(100%,max(340px,65dvh))}
 .library-drawer:focus {outline:none}
 .panel-toc {transform-origin:12% bottom}.panel-type {transform-origin:88% bottom}.panel-search {transform-origin:88% top}
 .layout-row {margin-block:12px 16px}
@@ -759,7 +757,6 @@ html:has(.modal-backdrop,.reading-layer) {overflow:hidden}
 .ui-glyph {stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
 [data-action=toggle-nav][aria-expanded=true] .sidebar-pane {fill:currentColor}
 .ui-glyph[data-symbol=more] {fill:currentColor;stroke-width:1}
-.pdf-fit .ui-glyph {width:16px;height:16px}
 .chapter-position [data-slot=slider] {min-height:24px}
 .studio-search input {height:100%;min-width:0}
 .studio-search input::-webkit-search-cancel-button {display:none}
@@ -888,7 +885,7 @@ html[data-input=keyboard] .list-view tbody tr:has(:focus-visible) {background:va
   }
   :is(.view-switch button,.icon-button,.button:not(.primary),
       .tool-trigger,.selection-bar button:not(.finish-selection),.preferences-nav button,
-      .paper-choice,.pref-action,.pref-rows button.key,.room-tool,.room-back,.pdf-fit,.reset-reading,
+      .paper-choice,.pref-action,.pref-rows button.key,.room-tool,.room-back,.reset-reading,
       .contents-list button,.passage-match):enabled:hover {
     background:color-mix(in srgb,var(--color-ink) var(--hover-tint),var(--hover-surface,var(--solid-material)))
   }
@@ -1401,8 +1398,6 @@ Object.assign(paths,{
   exportBook:'M12 15V3 M8 7l4-4 4 4 M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
   language:'M3 5h12 M9 3v2 M13 5c-1 5-4 9-9 12 M6 9c1.5 3 4 5.5 7 7 M14 21l4-11 4 11 M15.5 17h5',
   keyboard:'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6 9h.5 M10 9h.5 M14 9h.5 M18 9h.5 M6 12h.5 M10 12h.5 M14 12h.5 M18 12h.5 M8 15h8',
-  fitWidth:'M3 4v16 M21 4v16 M5 12h14 M8 9l-3 3 3 3 M16 9l3 3-3 3',
-  fitPage:'M6 3h9l4 4v14H6z M15 3v5h4',
   storage:'M3 14l3-9h12l3 9v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 14h18 M16 17h2',
   info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M12 11v5 M12 7.5v.2',
   previous:'M14.5 5.5 8 12l6.5 6.5',next:'M9.5 5.5 16 12l-6.5 6.5',
@@ -2134,7 +2129,7 @@ customElements.define('edition-pages', class extends HTMLElement {
 const spreadViewport = matchMedia('(min-width: 720px) and (min-height: 500px)');
 let preferredLayout = 'single';
 let sampleFontImported = false;
-let fontCategory = 'serif', readingFont = 'default', pdfWide = false;
+let fontCategory = 'serif', readingFont = 'default';
 const chapterMemory = new Map();
 function hasSystemFont(name) {
   const ctx=document.createElement('canvas').getContext('2d');
@@ -2203,7 +2198,7 @@ function reader() {
   const content=epub ? '<edition-pages class="book-surface"></edition-pages>' : readerSpecimen(book,pdf,!pdf);
   const tool=(action,symbol,label)=>`<button type="button" class="room-tool" data-action="${action}" aria-label="${label}" title="${label}" ${['toc','reader-search','typography'].includes(action)?`aria-expanded="${readerPanel===({toc:'toc','reader-search':'search',typography:'type'}[action])}"`:''}>${symbol==='type'?'<span class="type-symbol">Aa</span>':icon(symbol)}</button>`;
   const navigation=tool('prev','previous','上一页')+'<span class="page-position">第 1 页</span>'+tool('next','next','下一页');
-  return `<main class="reader reading-room ${focusMode?'is-focus':''}" data-paper="${resolvedPaper()}" data-pdf-wide="${pdfWide}" data-page-layout="${pageLayout}" style="${paperStyle}">
+  return `<main class="reader reading-room ${focusMode?'is-focus':''}" data-paper="${resolvedPaper()}" data-page-layout="${pageLayout}" style="${paperStyle}">
     <button class="reading-tools-access" data-action="show-reading-tools" ${focusMode?'':'hidden'}>显示阅读工具</button>
     <header class="room-head" ${focusMode?'inert':''}><button class="room-back" aria-label="返回书库" data-route="library">${icon('back')}<span>书库</span></button>
     <div class="room-identity"><strong>${esc(book.title)}</strong><small>${esc(book.author.replace(' / 示例文档',''))}</small></div>
@@ -2220,7 +2215,7 @@ function readingPanel() {
   let body;
   const layoutChoices=['single','double'].map((value,i)=>`<button type="button" data-action="layout-${value}" aria-pressed="${preferredLayout===value}">${['单屏','双屏'][i]}</button>`).join('');
   const layoutRow=spreadViewport.matches?`<div class="face-row layout-row" role="group" aria-label="页面布局"><span>页面布局</span><div class="layout-choices">${layoutChoices}</div></div>`:'';
-  if (readerPanel==='type') body=`${layoutRow}${route==='pdf'?`<button class="pdf-fit" data-action="pdf-scale" aria-label="切换 PDF 显示宽度" aria-pressed="${pdfWide}">${pdfWide?'适合宽度':'适合页面'} ${icon(pdfWide?'fitWidth':'fitPage')}</button>`:fontControls()}<div class="paper-choices">${paperChoices(paper,'paper')}</div>
+  if (readerPanel==='type') body=`${layoutRow}${route==='pdf'?'':fontControls()}<div class="paper-choices">${paperChoices(paper,'paper')}</div>
     ${route==='pdf'?'':'<button class="reset-reading" data-action="reset-type">恢复默认排版</button>'}`;
   if (readerPanel==='toc') {
     const headings=route==='reader'?chapterNames:specimenSections().map(h=>h.textContent);
@@ -2679,7 +2674,7 @@ const actions={
 'book-open':e=>openBook(Number(e.dataset.id)),'book-move':e=>moveModal([Number(e.dataset.id)]),'book-delete':e=>deleteModal([Number(e.dataset.id)]),'book-export':()=>previewExport(1),
 'book-rename':renameBookDialog,
 'confirm-rename':()=>{const name=document.querySelector('#new-name').value.trim();if(!name){toast('名称不能为空');return}books.find(b=>b.id===actionIds[0]).title=name;closeModal();render();void 0},
-'toc':()=>{readerPanel=readerPanel==='toc'?'':'toc';render()},'typography':()=>{readerPanel=readerPanel==='type'?'':'type';render()},'reader-search':()=>{readerPanel='search';render();document.querySelector('#book-query')?.focus()},'panel-close':()=>{readerPanel='';render()},'paper-toggle':()=>{paper=paper==='dark'?'light':'dark';render()},'focus':()=>{focusMode=!focusMode;readerPanel='';render()},'prev':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:-innerHeight*.8,behavior:'auto'});return}chapter=Math.max(1,chapter-1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'next':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:innerHeight*.8,behavior:'auto'});return}chapter=Math.min(4,chapter+1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'reset-type':()=>{fontSize=20;leading=1.95;paper='light';render()},'scroll-mode':()=>toast('连续滚动 / 当前预览方式'),'page-mode':()=>info('分页阅读','正式版会支持分页与连续滚动，并在切换后保持文字位置。设计稿暂以章节切换预览阅读节奏。'),'pdf-scale':()=>info('PDF 页面显示','正式版提供适合宽度、适合页面、缩放与旋转；此处展示原始页面布局。'),'clear-search':()=>{query='';render();document.querySelector('#global-query')?.focus()},
+'toc':()=>{readerPanel=readerPanel==='toc'?'':'toc';render()},'typography':()=>{readerPanel=readerPanel==='type'?'':'type';render()},'reader-search':()=>{readerPanel='search';render();document.querySelector('#book-query')?.focus()},'panel-close':()=>{readerPanel='';render()},'paper-toggle':()=>{paper=paper==='dark'?'light':'dark';render()},'focus':()=>{focusMode=!focusMode;readerPanel='';render()},'prev':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:-innerHeight*.8,behavior:'auto'});return}chapter=Math.max(1,chapter-1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'next':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:innerHeight*.8,behavior:'auto'});return}chapter=Math.min(4,chapter+1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'reset-type':()=>{fontSize=20;leading=1.95;paper='light';render()},'scroll-mode':()=>toast('连续滚动 / 当前预览方式'),'page-mode':()=>info('分页阅读','正式版会支持分页与连续滚动，并在切换后保持文字位置。设计稿暂以章节切换预览阅读节奏。'),'clear-search':()=>{query='';render();document.querySelector('#global-query')?.focus()},
 'clear-history':()=>info('清空阅读历史','正式版可清除访问历史，同时保留每本书的阅读进度。设计稿保留样例供评审。'),'custom-font':()=>info('导入字体','正式版支持 OTF、TTF、WOFF2；字体保存在书库扩展目录，并检查可用字重与字符覆盖。'),'language-pack':()=>info('导入语言包','使用带版本号与语言代码的翻译文件；缺失条目回退到内置语言。'),'library-location':()=>toast('桌面应用会在系统文件管理器中打开书库目录'),'export-library':()=>info('导出完整书库','备份将包含书籍、文件夹、阅读位置、个人设置与自定义资源。正式版会在写入完成后校验备份。'),'restore-library':()=>info('从备份恢复','正式版先验证备份版本与内容，再在独立目录中恢复，不直接覆盖当前书库。'),'check-update':()=>info('当前是设计预览','尚未构建可更新的应用。正式版在 macOS、Windows 使用签名更新，iOS、Android 打开对应应用商店。'),'licenses':showLicenseDialog,'retry-save':()=>toast('保存恢复状态示例 / 未执行磁盘写入')};
 Object.assign(actions,{
  'toggle-nav':()=>{if(drawerViewport.matches){mobileNav=!mobileNav}else{navCompact=!navCompact}render();document.querySelector(mobileNav?'.studio-nav button':'[data-action=toggle-nav]')?.focus()},
@@ -2812,7 +2807,6 @@ Object.assign(actions,{
   'layout-single':()=>{preferredLayout='single';render()},
   'layout-double':()=>{preferredLayout='double';render()},
   'reset-type':()=>{if(spreadViewport.matches)preferredLayout='single';fontSize=20;leading=1.95;fontCategory='serif';readingFont='default';paper='light';render()},
-  'pdf-scale':()=>{pdfWide=!pdfWide;render()},
   'prev':()=>{turnReadingPage(-1)},
   'next':()=>{turnReadingPage(1)}
 });

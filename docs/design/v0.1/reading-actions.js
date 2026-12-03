@@ -6,7 +6,6 @@ Object.assign(actions,{
   'layout-single':()=>{preferredLayout='single';render()},
   'layout-double':()=>{preferredLayout='double';render()},
   'reset-type':()=>{if(spreadViewport.matches)preferredLayout='single';fontSize=20;leading=1.95;fontCategory='serif';readingFont='default';paper='light';render()},
-  'pdf-scale':()=>{pdfWide=!pdfWide;render()},
   'prev':()=>{turnReadingPage(-1)},
   'next':()=>{turnReadingPage(1)}
 });

@@ -14,6 +14,7 @@ replace(
   "<title>hearthread · 书库 v0.1</title>",
 );
 replace("shellTheme='dark'", "shellTheme='light'");
+html = html.replace(/'pdf-scale':\(\)=>info\([^\n]*?\),/, "");
 // Keep the inherited button interactions exclusive to actionable controls.
 replace("button:hover{background:var(--color-paper-2)}", "");
 // Button hover colors must match the pointer on the first frame.

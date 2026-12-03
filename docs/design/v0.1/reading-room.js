@@ -51,7 +51,7 @@ customElements.define('edition-pages', class extends HTMLElement {
 const spreadViewport = matchMedia('(min-width: 720px) and (min-height: 500px)');
 let preferredLayout = 'single';
 let sampleFontImported = false;
-let fontCategory = 'serif', readingFont = 'default', pdfWide = false;
+let fontCategory = 'serif', readingFont = 'default';
 const chapterMemory = new Map();
 function hasSystemFont(name) {
   const ctx=document.createElement('canvas').getContext('2d');
@@ -120,7 +120,7 @@ function reader() {
   const content=epub ? '<edition-pages class="book-surface"></edition-pages>' : readerSpecimen(book,pdf,!pdf);
   const tool=(action,symbol,label)=>`<button type="button" class="room-tool" data-action="${action}" aria-label="${label}" title="${label}" ${['toc','reader-search','typography'].includes(action)?`aria-expanded="${readerPanel===({toc:'toc','reader-search':'search',typography:'type'}[action])}"`:''}>${symbol==='type'?'<span class="type-symbol">Aa</span>':icon(symbol)}</button>`;
   const navigation=tool('prev','previous','上一页')+'<span class="page-position">第 1 页</span>'+tool('next','next','下一页');
-  return `<main class="reader reading-room ${focusMode?'is-focus':''}" data-paper="${resolvedPaper()}" data-pdf-wide="${pdfWide}" data-page-layout="${pageLayout}" style="${paperStyle}">
+  return `<main class="reader reading-room ${focusMode?'is-focus':''}" data-paper="${resolvedPaper()}" data-page-layout="${pageLayout}" style="${paperStyle}">
     <button class="reading-tools-access" data-action="show-reading-tools" ${focusMode?'':'hidden'}>显示阅读工具</button>
     <header class="room-head" ${focusMode?'inert':''}><button class="room-back" aria-label="返回书库" data-route="library">${icon('back')}<span>书库</span></button>
     <div class="room-identity"><strong>${esc(book.title)}</strong><small>${esc(book.author.replace(' / 示例文档',''))}</small></div>
@@ -137,7 +137,7 @@ function readingPanel() {
   let body;
   const layoutChoices=['single','double'].map((value,i)=>`<button type="button" data-action="layout-${value}" aria-pressed="${preferredLayout===value}">${['单屏','双屏'][i]}</button>`).join('');
   const layoutRow=spreadViewport.matches?`<div class="face-row layout-row" role="group" aria-label="页面布局"><span>页面布局</span><div class="layout-choices">${layoutChoices}</div></div>`:'';
-  if (readerPanel==='type') body=`${layoutRow}${route==='pdf'?`<button class="pdf-fit" data-action="pdf-scale" aria-label="切换 PDF 显示宽度" aria-pressed="${pdfWide}">${pdfWide?'适合宽度':'适合页面'} ${icon(pdfWide?'fitWidth':'fitPage')}</button>`:fontControls()}<div class="paper-choices">${paperChoices(paper,'paper')}</div>
+  if (readerPanel==='type') body=`${layoutRow}${route==='pdf'?'':fontControls()}<div class="paper-choices">${paperChoices(paper,'paper')}</div>
     ${route==='pdf'?'':'<button class="reset-reading" data-action="reset-type">恢复默认排版</button>'}`;
   if (readerPanel==='toc') {
     const headings=route==='reader'?chapterNames:specimenSections().map(h=>h.textContent);

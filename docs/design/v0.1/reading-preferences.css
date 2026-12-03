@@ -135,9 +135,7 @@
 @media(prefers-contrast:more){.room-dock,.room-panel,.pref-rows,.paper-choice {border-color:currentColor}}
 @media(prefers-reduced-motion:reduce){.room-tool:where(:enabled):active,.room-back:active,.paper-choice:active,.pref-action:active{scale:1}}
 .mini-shelf .book-cover {display:block;padding:0;gap:0}.mini-shelf .jacket-face {height:100%;width:100%}
-.pdf-fit {display:inline-flex;align-items:center;gap:5px;min-height:44px;padding-inline:9px;font:inherit;font-size:.78rem}.pdf-fit svg {width:12px}
-.reading-room[data-pdf-wide=true] .pdf-page {max-width:min(100%,1080px)}
-.reading-room[data-pdf-wide=false] .pdf-page {max-width:min(100%,max(340px,65dvh))}
+.reading-room .pdf-page {max-width:min(100%,max(340px,65dvh))}
 .library-drawer:focus {outline:none}
 .panel-toc {transform-origin:12% bottom}.panel-type {transform-origin:88% bottom}.panel-search {transform-origin:88% top}
 .layout-row {margin-block:12px 16px}

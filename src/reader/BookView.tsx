@@ -89,8 +89,7 @@ export default function BookView(props: EngineProps) {
     };
     if (renderer.localName === "foliate-fxl") {
       set("spread", dual ? "both" : "none");
-      if (latest.current.book.type === "PDF")
-        set("zoom", latest.current.wide ? "fit-width" : "fit-page");
+      if (latest.current.book.type === "PDF") set("zoom", "fit-page");
     } else {
       const width = host.current.clientWidth;
       const columns = dual ? 2 : 1;
@@ -113,7 +112,7 @@ export default function BookView(props: EngineProps) {
     const observer = new ResizeObserver(applyLayout);
     observer.observe(host.current!);
     return () => observer.disconnect();
-  }, [props.prefs.pageLayout, props.wide]);
+  }, [props.prefs.pageLayout]);
   useEffect(() => {
     // A two-page spread can contain several headings. If the reader chose a
     // particular one, keep it visible when that spread becomes a single page.

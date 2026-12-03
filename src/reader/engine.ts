@@ -29,7 +29,6 @@ export interface EngineProps {
   book: Book;
   prefs: Preferences;
   source: string;
-  wide: boolean;
   ready(api: ReaderEngine, contents: Destination[]): void;
   pages(range: number[]): void;
   position(p: Position): void;

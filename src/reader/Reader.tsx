@@ -36,8 +36,7 @@ export default function Reader({
   const [source, setSource] = useState(""),
     [error, setError] = useState(""),
     [tools, show] = useState(false),
-    [panel, setPanel] = useState(""),
-    [wide, setWide] = useState(false);
+    [panel, setPanel] = useState("");
   const [toc, setToc] = useState<Destination[]>([]),
     [pages, setPages] = useState<number[]>([]),
     [current, setCurrent] = useState<Position>(),
@@ -202,7 +201,6 @@ export default function Reader({
     book: initial,
     prefs: enginePrefs,
     source,
-    wide,
     position,
     toggle,
     fail,
@@ -248,7 +246,6 @@ export default function Reader({
       <main
         className={"reader reading-room " + (tools || error ? "" : "is-focus")}
         data-paper={paper}
-        data-pdf-wide={wide}
         data-page-layout={pageLayout}
         style={typeStyle(prefs)}
       >
@@ -388,17 +385,6 @@ export default function Reader({
                       ))}
                     </div>
                   </div>
-                )}
-                {pdf && (
-                  <button
-                    className="pdf-fit"
-                    aria-label={t("reader.fit")}
-                    aria-pressed={wide}
-                    onClick={() => setWide((v) => !v)}
-                  >
-                    {wide ? t("reader.fitWidth") : t("reader.fitPage")}
-                    <Icon name={wide ? "fitWidth" : "fitPage"} />
-                  </button>
                 )}
                 {!pdf && (
                   <TypeControls
