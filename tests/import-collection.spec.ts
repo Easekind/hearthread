@@ -49,6 +49,8 @@ for (const width of [1440, 390])
           await input.press("Enter");
           await expect(destination).toHaveText("iOS");
           await expect(page.locator(".file-name")).toHaveText("摘录.md");
+          const modal = page.locator(".modal");
+          const bounds = await modal.boundingBox();
           if (!touch) await option("iOS").hover();
           await more("iOS").click();
           await page
@@ -57,8 +59,14 @@ for (const width of [1440, 390])
             .click();
           await expect(destination).toHaveText("全部分类");
           await expect(page.locator(".file-name")).toHaveText("摘录.md");
-          const dialog = page.getByRole("dialog");
-          await dialog.getByRole("button", { name: "撤销" }).click();
+          await expect(page.locator(".import-workbench")).not.toContainText(
+            "已删除分类",
+          );
+          const toast = page.locator("#toast-root .toast");
+          await expect(toast).toContainText("已删除分类「iOS」");
+          expect(await modal.boundingBox()).toEqual(bounds);
+          await expect(toast).toHaveCSS("position", "fixed");
+          await toast.getByRole("button", { name: "撤销" }).click();
           await expect(destination).toHaveText("iOS");
           await page.getByRole("button", { name: "导入 1 本" }).click();
           await expect(filter).toHaveText("iOS");
@@ -128,6 +136,7 @@ test("move a book into an inline-created and renamed destination", async ({
   await page.locator("[data-book-menu]").click();
   await page.getByRole("menuitem", { name: "移动到分类" }).click();
   const target = page.locator("#move-folder");
+  await expect(target).toHaveText("全部分类");
   await target.click();
   await page.getByRole("menuitem", { name: "新建分类" }).click();
   const input = page.getByRole("textbox", { name: "分类名称" });
@@ -141,7 +150,9 @@ test("move a book into an inline-created and renamed destination", async ({
   await option.press("ArrowRight");
   const rename = page.getByRole("menuitem", { name: "重命名" });
   await expect(rename).toBeFocused();
-  await expect(page.locator(".collection-actions .destructive")).toHaveCount(0);
+  await expect(
+    page.getByRole("menuitem", { name: "删除", exact: true }),
+  ).toBeVisible();
   await rename.press("Escape");
   await expect(page.locator(".collection-actions")).toHaveCount(0);
   await expect(page.locator(".collection-row:focus-within")).toHaveCount(1);
@@ -153,7 +164,32 @@ test("move a book into an inline-created and renamed destination", async ({
   await expect(target).toHaveText("reading");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "移动", exact: true }).click();
+  await expect(page.locator(".toast")).toHaveText(
+    "已将 1 本书移动到「reading」",
+  );
   await page.reload();
+  await expect(page.locator("#collection-filter")).toHaveText("全部分类");
+  await page.locator("[data-book-menu]").click();
+  await expect(page.getByRole("menuitem", { name: /置顶/ })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "移动到分类" }).click();
+  await expect(target).toHaveText("reading");
+  await target.click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "reading" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: "reading" }).hover();
+  await page.getByRole("menuitem", { name: "reading的更多操作" }).click();
+  await page.getByRole("menuitem", { name: "删除", exact: true }).click();
+  await expect(target).toHaveText("全部分类");
+  await expect(target).toBeFocused();
+  const toast = page.locator("#toast-root");
+  await expect(toast).toContainText("已删除分类「reading」");
+  await toast.getByRole("button", { name: "撤销" }).click();
+  await expect(target).toHaveText("reading");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "移动", exact: true })
+    .click();
   await page.locator("#collection-filter").click();
   await page.getByRole("menuitemradio", { name: "reading" }).click();
   await expect(page.locator(".wall-title")).toHaveText("journal");
@@ -199,4 +235,25 @@ test("删除其他分类保留导入目标，删除当前分类后可直接导�
   await expect(page.locator(".wall-title")).toHaveText("queue");
   await page.locator("#collection-filter").click();
   await expect(page.getByRole("menuitemradio")).toHaveText(["全部分类"]);
+});
+
+test("取消导入后仍可从 toast 撤销分类删除", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".import-button").click();
+  await page.locator("#import-folder").click();
+  await page.getByRole("menuitem", { name: "新建分类" }).click();
+  const input = page.getByRole("textbox", { name: "分类名称" });
+  await input.fill("笔记");
+  await input.press("Enter");
+  await page.getByRole("menuitemradio", { name: "笔记" }).hover();
+  await page.getByRole("menuitem", { name: "笔记的更多操作" }).click();
+  await page.locator(".collection-actions .destructive").click();
+  await expect(page.locator("#toast-root")).toContainText("已删除分类「笔记」");
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await page
+    .locator("#toast-root")
+    .getByRole("button", { name: "撤销" })
+    .click();
+  await page.locator("#collection-filter").click();
+  await expect(page.getByRole("menuitemradio", { name: "笔记" })).toBeVisible();
 });

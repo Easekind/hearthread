@@ -4,7 +4,7 @@ import { chapterLabel } from "./labels";
 import { useState } from "react";
 import type { Book, Catalog } from "../model";
 import { Cover, Icon, Menu, Select, Tool } from "../ui/controls";
-import { patchBooks, patchPrefs } from "../storage/catalog";
+import { patchPrefs } from "../storage/catalog";
 export type Action = "import" | "rename" | "move" | "delete" | "export";
 export interface ShelfProps {
   data: Catalog;
@@ -88,16 +88,6 @@ export function Shelf({
         }
         options={[
           { label: t("book.open"), icon: "book", run: () => open(b) },
-          {
-            label: b.pinned ? t("book.unpin") : t("book.pin"),
-            icon: "pin",
-            divider: true,
-            run: () =>
-              void patchBooks([b.id], {
-                pinned: !b.pinned,
-                readAt: b.pinned ? b.readAt : Date.now(),
-              }),
-          },
           ...(
             [
               ["rename", "edit", t("action.rename")],
@@ -110,7 +100,7 @@ export function Shelf({
             icon,
             run: () => action(kind, [b]),
             danger: kind === "delete",
-            divider: kind === "delete",
+            divider: kind === "rename" || kind === "delete",
           })),
         ]}
       />

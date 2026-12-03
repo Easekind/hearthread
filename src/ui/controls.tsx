@@ -251,6 +251,7 @@ export function Select({
   );
 }
 export function Modal({
+  toast,
   title,
   children,
   footer,
@@ -259,10 +260,21 @@ export function Modal({
 }: {
   title: string;
   children: ReactNode;
+  toast?: ReactNode;
   footer?: ReactNode;
   className?: string;
   close: () => void;
 }) {
+  const panel = (
+    <div className={`modal library-dialog app-modal ${className}`}>
+      <div className="row between">
+        <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
+        <Tool symbol="close" label={t("dialog.close")} onClick={close} />
+      </div>
+      <div className="dialog-content">{children}</div>
+      {footer && <div className="modal-actions">{footer}</div>}
+    </div>
+  );
   return (
     <DialogPrimitive.Root
       open
@@ -272,16 +284,15 @@ export function Modal({
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="modal-backdrop" />
-        <DialogPrimitive.Content
-          className={`modal library-dialog app-modal ${className}`}
-          aria-describedby={undefined}
-        >
-          <div className="row between">
-            <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
-            <Tool symbol="close" label={t("dialog.close")} onClick={close} />
-          </div>
-          <div className="dialog-content">{children}</div>
-          {footer && <div className="modal-actions">{footer}</div>}
+        <DialogPrimitive.Content asChild aria-describedby={undefined}>
+          {toast ? (
+            <div style={{ display: "contents" }}>
+              {panel}
+              {toast}
+            </div>
+          ) : (
+            panel
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

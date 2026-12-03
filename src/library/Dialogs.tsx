@@ -1,16 +1,14 @@
 import { t } from "../i18n";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { CollectionPicker } from "./CollectionPicker";
 import type { Action } from "./Shelf";
 import type { Book, Catalog } from "../model";
 import { Button, Icon, Modal, Tool } from "../ui/controls";
 import { patchBooks } from "../storage/catalog";
 import { format, importBooks } from "../storage/transfer";
-export type Notify = (
-  message: string,
-  undo?: () => void | Promise<void>,
-) => void;
+import type { Notify } from "../ui/Toast";
 export function LibraryDialog({
+  toast,
   kind,
   books,
   data,
@@ -21,6 +19,7 @@ export function LibraryDialog({
   afterImport,
   notify,
 }: {
+  toast: ReactNode;
   kind: Action;
   books: Book[];
   data: Catalog;
@@ -34,15 +33,14 @@ export function LibraryDialog({
   const [name, setName] = useState(
     kind === "rename" ? (books[0]?.title ?? "") : "",
   );
-  const [target, setTarget] = useState(folder),
+  const [target, setTarget] = useState(
+      kind === "move" && books.length === 1 ? books[0].folder : folder,
+    ),
     [queue, setQueue] = useState<File[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [over, setOver] = useState(false);
-  const [removal, setRemoval] = useState<{
-    name: string;
-    undo: () => Promise<void>;
-  } | null>(null);
+  const destinationRow = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const ready = queue.filter((file) => format(file.name) && file.size);
   const title = {
@@ -68,36 +66,36 @@ export function LibraryDialog({
       ),
     ]);
   }
-  async function changeImportCollection(change: () => Promise<void>) {
+  async function changeDestinationCollection(change: () => Promise<void>) {
     setBusy(true);
     setError("");
     try {
       await change();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      if (destinationRow.current) setError(message);
+      else notify(message);
     } finally {
       setBusy(false);
       requestAnimationFrame(() =>
-        document
-          .getElementById("import-folder")
+        destinationRow.current
+          ?.querySelector<HTMLButtonElement>("button")
           ?.focus({ preventScroll: true }),
       );
     }
   }
   function deleteDestination(name: string) {
-    return changeImportCollection(async () => {
+    return changeDestinationCollection(async () => {
       const restore = await removeFolder(name);
       if (!restore) return;
       const wasTarget = target === name;
       if (wasTarget) setTarget("");
-      setRemoval({
-        name,
-        undo: async () => {
+      notify(t("notice.folderDeleted", { name }), () =>
+        changeDestinationCollection(async () => {
           await restore();
           if (wasTarget) setTarget((current) => current || name);
-          setRemoval(null);
-        },
-      });
+        }),
+      );
     });
   }
   async function confirm() {
@@ -114,7 +112,15 @@ export function LibraryDialog({
             (n < ready.length ? t("import.duplicate") : ""),
         );
       }
-      if (kind === "move") await patchBooks(ids, { folder: target });
+      if (kind === "move") {
+        await patchBooks(ids, { folder: target });
+        notify(
+          t("notice.moved", {
+            count: ids.length,
+            name: target || t("library.allCollections"),
+          }),
+        );
+      }
       if (kind === "rename") {
         if (!name.trim()) throw new Error(t("error.bookTitle"));
         await patchBooks(ids, { title: name.trim() });
@@ -144,7 +150,7 @@ export function LibraryDialog({
   const destinationLabel =
     kind === "import" ? t("import.collection") : t("dialog.destination");
   const destination = (
-    <div className="destination">
+    <div className="destination" ref={destinationRow}>
       <Icon name="folder" />
       <span>{destinationLabel}</span>
       <CollectionPicker
@@ -155,12 +161,13 @@ export function LibraryDialog({
         value={target}
         change={setTarget}
         save={saveFolder}
-        remove={kind === "import" ? deleteDestination : undefined}
+        remove={deleteDestination}
       />
     </div>
   );
   return (
     <Modal
+      toast={toast}
       title={title}
       close={() => {
         if (!busy) close();
@@ -251,22 +258,6 @@ export function LibraryDialog({
             </div>
           )}
           {destination}
-          {removal && (
-            <div className="collection-removal" role="status">
-              <span
-                className="collection-notice"
-                title={t("notice.folderDeleted", { name: removal.name })}
-              >
-                {t("notice.folderDeleted", { name: removal.name })}
-              </span>
-              <Button
-                disabled={busy}
-                onClick={() => void changeImportCollection(removal.undo)}
-              >
-                {t("action.undo")}
-              </Button>
-            </div>
-          )}
         </div>
       ) : kind === "rename" ? (
         <>

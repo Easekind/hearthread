@@ -262,7 +262,7 @@
       () => destination.textContent === "全部分类",
       "clear deleted import destination",
     );
-    await click(".collection-removal button");
+    await click("#toast-root button");
     await until(
       () => destination.textContent === "iOS 笔记",
       "restore import destination",

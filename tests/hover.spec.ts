@@ -47,7 +47,14 @@ for (const theme of ["素白", "暖纸", "墨夜"]) {
       await row.locator(".title-cell button").click();
       await page.mouse.move(1, 1);
       await expect.poll(() => background(row)).toBe(idle);
-      await expect(row.getByRole("checkbox")).toBeChecked();
+      const checkbox = row.getByRole("checkbox");
+      await expect(checkbox).toBeChecked();
+      await expect(checkbox).toHaveCSS(
+        "accent-color",
+        await page
+          .locator(".nav-item.is-current svg")
+          .evaluate((el) => getComputedStyle(el).color),
+      );
     },
   );
 }
