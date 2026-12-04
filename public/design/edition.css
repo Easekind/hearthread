@@ -965,5 +965,13 @@ html[data-input=pointer] .library-popup button:focus {outline:none}
 }
 
 
-.library-pagination {display:flex;align-items:center;justify-content:center;gap:1rem;padding-block:1rem;font-variant-numeric:tabular-nums}
+.library-pagination {display:flex;align-items:center;justify-content:flex-end;gap:1rem;padding-block:1rem;font-variant-numeric:tabular-nums}
 .library-pagination button:disabled {opacity:.45}
+
+.studio-workspace {height:100dvh;display:flex;flex-direction:column}
+.studio-topbar,.studio-main > :not(.shelf-scroll) {flex:none}
+.studio-main {display:flex;flex-direction:column;flex:1;min-height:0;width:100%;padding-bottom:0}
+.shelf-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin-inline:calc(-1 * var(--desk-gutter));padding-inline:var(--desk-gutter);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.shelf-scroll:has(.book-wall) {padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+.shelf-scroll thead {position:sticky;top:0;z-index:1;background:var(--color-paper)}
+.library-pagination {padding-bottom:max(1rem,env(safe-area-inset-bottom))}

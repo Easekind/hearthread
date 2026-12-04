@@ -3,6 +3,13 @@ import { files, type BookPage, type BookQuery } from "../storage/files";
 
 export const pageSize = 24;
 type Filter = Omit<BookQuery, "offset" | "limit">;
+type ShelfResult = BookPage & {
+  page: number;
+  sort: Filter["sort"];
+  search: string;
+  folder: string;
+  list: boolean;
+};
 export function useShelfPage(
   { folder, search, sort, locale }: Filter,
   list: boolean,
@@ -10,7 +17,7 @@ export function useShelfPage(
   enabled: boolean,
 ) {
   const [page, setPage] = useState(0),
-    [result, setResult] = useState<BookPage>({ books: [], total: 0 }),
+    [result, setResult] = useState<ShelfResult | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [retry, setRetry] = useState(0);
@@ -20,7 +27,6 @@ export function useShelfPage(
   if (previous !== key) {
     setPrevious(key);
     setPage(0);
-    setResult({ books: [], total: 0 });
     setLoading(true);
   }
   useEffect(() => {
@@ -48,8 +54,13 @@ export function useShelfPage(
         }
         const append = !list && offset > 0;
         setResult((old) => ({
+          page,
+          sort,
+          search,
+          folder,
+          list,
           total: next.total,
-          books: append ? [...old.books, ...next.books] : next.books,
+          books: append && old ? [...old.books, ...next.books] : next.books,
         }));
         offset += next.books.length;
         observer?.disconnect();
@@ -63,7 +74,7 @@ export function useShelfPage(
             (entries) => {
               if (entries.some((e) => e.isIntersecting)) void load();
             },
-            { rootMargin: "180px" },
+            { root: marker.current.parentElement, rootMargin: "180px" },
           );
           observer.observe(marker.current);
         }
@@ -86,9 +97,7 @@ export function useShelfPage(
     };
   }, [folder, search, sort, locale, list, page, revision, retry, enabled]);
   return {
-    items: result.books,
-    total: result.total,
-    page,
+    result,
     setPage,
     marker,
     error,

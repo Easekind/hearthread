@@ -13,15 +13,18 @@ test("dialogs cover the window and settings preserve the library scrollbar and l
   const libraryWidth = () =>
     page.evaluate(() => document.documentElement.clientWidth);
   const width = await libraryWidth();
-  expect(width).toBeLessThan(1260);
-  await page.evaluate(() => window.scrollTo(0, 140));
+  expect(width).toBe(1260);
+  const shelf = page.locator(".shelf-scroll");
+  await shelf.evaluate((el) => el.scrollTo(0, 140));
+  const scrollTop = await shelf.evaluate((el) => el.scrollTop);
+  expect(scrollTop).toBeGreaterThan(0);
   for (const [button, overlay] of [
     ["导入书籍", ".modal-backdrop"],
     ["设置", ".library-scrim"],
   ]) {
     const opener = page.getByRole("button", { name: button, exact: true });
     await opener.scrollIntoViewIfNeeded();
-    const scrollY = await page.evaluate(() => window.scrollY);
+
     const importButton = page.locator(".import-button");
     const bounds = await importButton.boundingBox();
     await opener.click();
@@ -29,7 +32,7 @@ test("dialogs cover the window and settings preserve the library scrollbar and l
     await expect(scrim).toBeVisible();
     await expect
       .poll(() => scrim.evaluate((el) => el.getBoundingClientRect().right))
-      .toBe(button === "设置" ? width : 1260);
+      .toBe(width);
     if (button === "设置") {
       expect(await libraryWidth()).toBe(width);
       expect(await importButton.boundingBox()).toEqual(bounds);
@@ -39,10 +42,75 @@ test("dialogs cover the window and settings preserve the library scrollbar and l
     await page.keyboard.press("Escape");
     await expect(scrim).toHaveCount(0);
     expect(await libraryWidth()).toBe(width);
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    expect(await shelf.evaluate((el) => el.scrollTop)).toBe(scrollTop);
     expect(await importButton.boundingBox()).toEqual(bounds);
   }
 });
+
+for (const width of [1440, 390]) {
+  test(`only books scroll on the wall and list at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto("/");
+    await page.evaluate(async () => {
+      const ipc = Reflect.get(window, "__TAURI_INTERNALS__").invoke;
+      const { books } = await ipc("query_books", {
+        query: {
+          folder: "",
+          search: "",
+          sort: "recent",
+          locale: "zh-CN",
+          offset: 0,
+          limit: 1,
+        },
+      });
+      await ipc("commit", {
+        batch: {
+          books: Array.from({ length: 30 }, (_, i) => ({
+            book: { ...books[0], id: "scroll-" + i },
+            expected: 0,
+          })),
+        },
+      });
+    });
+    await page.reload();
+    for (const view of ["书墙", "列表"]) {
+      await page.getByRole("button", { name: view, exact: true }).click();
+      const book = page
+        .locator(view === "书墙" ? ".wall-item" : ".list-view tbody tr")
+        .first();
+      await expect(book).toBeVisible();
+      const shelf = page.locator(".shelf-scroll");
+      const toolbar = page.locator(".library-tools");
+      const before = await toolbar.boundingBox();
+      const first = await book.boundingBox();
+      const footer = page.locator(
+        view === "书墙" ? ".reading-dock" : ".library-pagination",
+      );
+      const footerBefore = await footer.boundingBox();
+      if (view === "列表") {
+        const next = await footer
+          .getByRole("button", { name: "下一页" })
+          .boundingBox();
+        expect(next!.x + next!.width).toBeCloseTo(
+          footerBefore!.x + footerBefore!.width,
+          0,
+        );
+        expect(footerBefore!.y + footerBefore!.height).toBe(600);
+      }
+      await shelf.hover({ position: { x: 40, y: 40 } });
+      await page.mouse.wheel(0, 240);
+      await expect
+        .poll(() => shelf.evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0);
+      expect((await book.boundingBox())!.y).toBeLessThan(first!.y);
+      expect(await toolbar.boundingBox()).toEqual(before);
+      expect(await footer.boundingBox()).toEqual(footerBefore);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    }
+  });
+}
 
 test("阅读正文隐藏滚动条，保留单屏分页、双屏翻页和续读", async ({ page }) => {
   await page.setViewportSize({ width: 1260, height: 700 });

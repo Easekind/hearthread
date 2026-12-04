@@ -257,7 +257,7 @@ export default function App() {
     setFolder("");
     clearSearch();
     void patchPrefs({ view: "grid" });
-    window.scrollTo(0, 0);
+    document.querySelector(".shelf-scroll")?.scrollTo(0, 0);
   }
   const toggle = () =>
       drawerSize ? setMobile((v) => !v) : setCompact((v) => !v),
