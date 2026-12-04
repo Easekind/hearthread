@@ -69,14 +69,22 @@
         const url = URL.createObjectURL(objects.get(key));
         return { url, release: () => URL.revokeObjectURL(url) };
       };
-      const rows = [];
-      const record = (key, value) =>
-        rows.push({ key, value: JSON.stringify(value), version: 1 });
+      const books = new Map();
+      let config = {
+        prefs: {},
+        folders: [],
+        version: 0,
+        nextDeletion: null,
+        lastDeletion: null,
+        deletionCount: 0,
+      };
+      const addBook = (book) =>
+        books.set(book.id, { ...book, bookVersion: 1, readingVersion: 1 });
       if (mode === "demo") {
         const { sampleBooks, sampleFolders } =
           await import("./sample-catalog.ts");
-        for (const book of sampleBooks) record("books/" + book.id, book);
-        record("folders", sampleFolders);
+        for (const book of sampleBooks) addBook(book);
+        config.folders = sampleFolders;
       } else {
         const object = await files.put(
           new Blob([manuscript], { type: "text/markdown" }),
@@ -94,12 +102,12 @@
               : mode === "many"
                 ? 1000
                 : titles.length;
-        record("folders", [collection]);
+        config.folders = [collection];
         for (let i = 0; i < count; i++) {
           const id = "field-notes-" + i;
           const title =
             mode === "many" ? "Field survey, volume " + (i + 1) : titles[i];
-          record("books/" + id, {
+          addBook({
             id,
             title,
             en: title,
@@ -118,8 +126,64 @@
           });
         }
       }
-      files.records = async () => rows;
-      files.commit = async () => {};
+      files.overview = async () => config;
+      files.select = async (selection) =>
+        [...books.values()].filter(
+          (book) =>
+            selection.ids?.includes(book.id) ||
+            book.folder === selection.folder ||
+            (selection.deadline != null &&
+              book.deleteAfter === selection.deadline),
+        );
+      files.query = async ({ offset, limit, search, folder, sort, locale }) => {
+        const matches = [...books.values()].filter(
+          (book) =>
+            !book.deleteAfter &&
+            (!folder || book.folder === folder) &&
+            [book.title, book.en, book.author].some((s) =>
+              s.toLowerCase().includes(search.trim().toLowerCase()),
+            ),
+        );
+        matches.sort((a, b) =>
+          sort === "title"
+            ? a.title.localeCompare(b.title, locale)
+            : sort === "added"
+              ? b.added - a.added
+              : b.readAt - a.readAt || a.added - b.added,
+        );
+        return {
+          books: matches.slice(offset, offset + limit),
+          total: matches.length,
+        };
+      };
+      files.commit = async (batch) => {
+        const affected = [];
+        if (batch.collection)
+          for (const b of books.values()) {
+            const edit = batch.collection;
+            if (
+              b.folder === edit.from &&
+              (!edit.members || edit.members.includes(b.id))
+            ) {
+              b.folder = edit.to;
+              b.bookVersion++;
+              affected.push(b.id);
+            }
+          }
+        if (batch.config)
+          config = { ...config, ...batch.config, version: config.version + 1 };
+        for (const { book, expected } of batch.books ?? [])
+          books.set(book.id, {
+            ...books.get(book.id),
+            ...book,
+            bookVersion: expected + 1,
+          });
+        for (const { id, reading, expected } of batch.reading ?? [])
+          Object.assign(books.get(id), reading, {
+            readingVersion: expected + 1,
+          });
+        return affected;
+      };
       await import("/src/main.tsx");
     </script>
   </body>

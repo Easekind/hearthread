@@ -66,7 +66,7 @@ test("export library and restore into a fresh local store", async ({
   await (await download).saveAs(file);
   const entries = unzipSync(await readFile(file));
   expect(
-    Buffer.from(entries["catalog.sqlite3"]).subarray(0, 16).toString(),
+    Buffer.from(entries["library.sqlite3"]).subarray(0, 16).toString(),
   ).toBe("SQLite format 3\0");
   const digest = (value: Buffer) =>
     createHash("sha256").update(value).digest("hex");
@@ -75,7 +75,7 @@ test("export library and restore into a fresh local store", async ({
     (bytes) => "objects/" + digest(bytes),
   );
   expect(Object.keys(entries).sort()).toEqual(
-    ["catalog.sqlite3", ...expected].sort(),
+    ["library.sqlite3", ...expected].sort(),
   );
   expect(Buffer.from(entries[expected[0]])).toEqual(original);
   expect(Buffer.from(entries[expected[1]])).toEqual(replacement);
@@ -91,7 +91,7 @@ test("export library and restore into a fresh local store", async ({
       name: "invalid-db.zip",
       mimeType: "application/zip",
       buffer: Buffer.from(
-        zipSync({ "catalog.sqlite3": new Uint8Array([1, 2]) }),
+        zipSync({ "library.sqlite3": new Uint8Array([1, 2]) }),
       ),
     });
     await expect(fresh.getByRole("status")).toContainText(
@@ -110,6 +110,15 @@ test("export library and restore into a fresh local store", async ({
       "verification failed",
     );
     await expect(fresh.locator("html")).toHaveAttribute("lang", "en");
+    const { "library.sqlite3": snapshot, ...objects } = entries;
+    await picker.setInputFiles({
+      name: "old-name.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(zipSync({ "catalog.sqlite3": snapshot, ...objects })),
+    });
+    await expect(fresh.getByRole("status")).toContainText(
+      "valid hearthread SQLite catalog",
+    );
     await picker.setInputFiles(file);
     await expect(fresh.getByRole("status")).toContainText("书库已恢复");
     await fresh.getByRole("button", { name: "外观", exact: true }).click();

@@ -1,34 +1,56 @@
 mod store;
-use store::{Change, Library, Record};
+use store::{
+    Library,
+    catalog_db::{Batch, BookRow, Overview, Page, Query, Selection, Snapshot},
+};
 use tauri::{
     Manager, State,
     ipc::{InvokeBody, Request, Response},
 };
 
 #[tauri::command]
-async fn catalog(library: State<'_, Library>) -> Result<Vec<Record>, String> {
-    library.records()
+async fn library_overview(library: State<'_, Library>) -> Result<Overview, String> {
+    library.overview()
+}
+#[tauri::command]
+async fn query_books(library: State<'_, Library>, query: Query) -> Result<Page, String> {
+    library.query_books(query)
+}
+#[tauri::command]
+async fn select_books(
+    library: State<'_, Library>,
+    selection: Selection,
+) -> Result<Vec<BookRow>, String> {
+    library.select_books(selection)
+}
+#[tauri::command]
+async fn cover_bytes(library: State<'_, Library>, id: String) -> Result<Response, String> {
+    library.cover_bytes(&id).map(Response::new)
 }
 #[tauri::command]
 async fn catalog_snapshot(library: State<'_, Library>) -> Result<Response, String> {
     library.snapshot().map(Response::new)
 }
 #[tauri::command]
-async fn snapshot_records(
+async fn inspect_snapshot(
     library: State<'_, Library>,
     request: Request<'_>,
-) -> Result<Vec<Record>, String> {
+) -> Result<Snapshot, String> {
     match request.body() {
-        InvokeBody::Raw(bytes) => library.snapshot_records(bytes),
-        InvokeBody::Json(value) => library.snapshot_records(
+        InvokeBody::Raw(bytes) => library.inspect_snapshot(bytes),
+        InvokeBody::Json(value) => library.inspect_snapshot(
             &serde_json::from_value::<Vec<u8>>(value.clone())
                 .map_err(|_| "error.backupDatabase")?,
         ),
     }
 }
 #[tauri::command]
-async fn commit(library: State<'_, Library>, changes: Vec<Change>) -> Result<(), String> {
-    library.commit(changes)
+async fn commit(library: State<'_, Library>, batch: Batch) -> Result<Vec<String>, String> {
+    library.commit(batch)
+}
+#[tauri::command]
+async fn purge_deleted(library: State<'_, Library>, now: i64) -> Result<(), String> {
+    library.purge_deleted(now)
 }
 #[tauri::command]
 async fn append_object(library: State<'_, Library>, request: Request<'_>) -> Result<(), String> {
@@ -91,10 +113,14 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            catalog,
+            library_overview,
+            query_books,
+            select_books,
+            cover_bytes,
             catalog_snapshot,
-            snapshot_records,
+            inspect_snapshot,
             commit,
+            purge_deleted,
             begin_object,
             append_object,
             finish_object,

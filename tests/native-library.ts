@@ -101,7 +101,7 @@ export async function attachLibrary(page: Page) {
           });
           const result = await response.json();
           if (result.error) throw result.error;
-          return command === "catalog_snapshot"
+          return ["catalog_snapshot", "cover_bytes"].includes(command)
             ? Uint8Array.from(result.value).buffer
             : result.value;
         },

@@ -31,6 +31,24 @@ function moveModal(ids) {
 function deleteModal(ids) {
   actionIds=ids;
   libraryDialog('删除藏书',`${selectedBooksSummary(ids)}
-    <p class="dialog-note">从书库移除后，可在提示中点「撤销」恢复。</p>`,
+    <p class="dialog-note">可在 8 秒内撤销。到期永久删除书库副本和阅读记录。</p>`,
     '删除 '+ids.length+' 本书','data-action="confirm-delete"',true);
+}
+
+function confirmBookDeletion() {
+  const removed=new Set(books.filter(book=>actionIds.includes(book.id)));
+  const deadline=Date.now()+8000;
+  removed.forEach(book=>{book.deleted=true});
+  closeModal();batch=false;selected.clear();render();
+  toast('已删除 '+removed.size+' 本书',()=>{
+    if (Date.now()>=deadline) return;
+    clearTimeout(timer);
+    removed.forEach(book=>{book.deleted=false});
+    render();
+  });
+  const undo=document.querySelector('#toast-root #undo');
+  const timer=setTimeout(()=>{
+    books=books.filter(book=>!removed.has(book));
+    if (undo?.isConnected) retireSurface(undo.closest('.toast'));
+  },Math.max(0,deadline-Date.now()));
 }

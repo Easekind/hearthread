@@ -439,3 +439,32 @@ function refreshLibrarySearch(value) {
   if (value) librarySearchTimer=setTimeout(apply,200);
   else apply();
 }
+
+let shelfPage = 0, wallLimit = 24, shelfKey = '';
+function pagedShelf(list) {
+  const key = JSON.stringify([view, batch, query, folderFilter, sort]);
+  if (key !== shelfKey) { shelfKey = key; shelfPage = 0; wallLimit = 24; }
+  const pages = Math.ceil(list.length / 24);
+  shelfPage = Math.min(shelfPage, pages - 1);
+  if (view === 'grid') {
+    const wall = spatialShelf(list.slice(0, wallLimit));
+    if (wallLimit >= list.length) return wall;
+    requestAnimationFrame(() => {
+      const marker = document.querySelector('[data-wall-more]');
+      if (!marker) return;
+      const observer = new IntersectionObserver(entries => {
+        if (!marker.isConnected) { observer.disconnect(); return; }
+        if (entries[0].isIntersecting) { observer.disconnect(); wallLimit += 24; render(); }
+      });
+      observer.observe(marker);
+    });
+    return wall.replace('<footer class="reading-dock"', '<div data-wall-more></div><footer class="reading-dock"');
+  }
+  const table = bookList(list.slice(shelfPage * 24, (shelfPage + 1) * 24));
+  if (pages <= 1) return table;
+  return table + `<nav class="library-pagination" aria-label="藏书分页"><button class="tool-trigger" data-page-step="-1" ${shelfPage ? '' : 'disabled'}>上一页</button><span>${shelfPage + 1} / ${pages}</span><button class="tool-trigger" data-page-step="1" ${shelfPage + 1 === pages ? 'disabled' : ''}>下一页</button></nav>`;
+}
+document.addEventListener('click', event => {
+  const step = event.target.closest('[data-page-step]');
+  if (step) { shelfPage += Number(step.dataset.pageStep); render(); }
+});

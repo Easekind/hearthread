@@ -63,10 +63,33 @@ export function Settings({
   close,
   notify,
 }: {
-  data: Catalog;
+  data: Pick<Catalog, "prefs" | "folders"> & { revision: number };
   close: () => void;
   notify: Notify;
 }) {
+  const [preview, setPreview] = useState<Catalog["books"]>([]);
+  useEffect(() => {
+    let live = true;
+    files
+      .query({
+        folder: "",
+        search: "",
+        sort: "recent",
+        locale: data.prefs.locale,
+        limit: 3,
+        offset: 0,
+      })
+      .then((result) => {
+        if (live) setPreview(result.books);
+      })
+      .catch((error) => {
+        if (live) notify(String(error));
+      });
+    return () => {
+      live = false;
+    };
+  }, [data.revision, data.prefs.locale, notify]);
+
   const [tab, setTab] = useState<Tab>("appearance"),
     [showLicenses, setShowLicenses] = useState(false),
     [location, setLocation] = useState<LibraryLocation>(),
@@ -245,7 +268,7 @@ export function Settings({
                       <div className="mini-library">
                         <strong>{t("library.heading")}</strong>
                         <div className="mini-shelf">
-                          {data.books.slice(0, 3).map((b) => (
+                          {preview.map((b) => (
                             <div key={b.id}>
                               <Cover book={b} />
                             </div>

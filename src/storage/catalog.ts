@@ -1,53 +1,35 @@
-import { t, isLocale } from "../i18n";
-import { files, type Change, type Row } from "./files";
-import { defaults, type Catalog, type Book, type Preferences } from "../model";
+import { t } from "../i18n";
+import { files, type Batch, type Selection, type Overview } from "./files";
+import {
+  defaults,
+  type Catalog,
+  type Book,
+  type BookMetadata,
+  type ReadingState,
+  type Preferences,
+} from "../model";
 import edition from "../library/edition.json";
-const versions = new Map<string, number>();
-const values = new Map<string, string>();
 const listeners = new Set<() => void>();
-let snapshot: Catalog = { books: [], folders: [], prefs: defaults };
-const profile = "profiles/local/";
-export function decodeCatalog(rows: Row[]): Catalog {
-  const books = new Map<string, Book>();
-  const prefs = { ...defaults };
-  let folders: string[] = [];
-  for (const row of rows) {
-    const value = JSON.parse(row.value);
-    if (row.key.startsWith("books/"))
-      books.set(value.id, {
-        readAt: 0,
-        chapter: "",
-        progress: 0,
-        ...value,
-      });
-    if (row.key === profile + "settings") {
-      for (const [key, setting] of Object.entries(value)) {
-        if (
-          Object.hasOwn(defaults, key) &&
-          (key !== "locale" || isLocale(setting))
-        )
-          Object.assign(prefs, { [key]: setting });
-      }
-    }
-    if (row.key === "folders") folders = value;
-  }
-  for (const row of rows) {
-    if (!row.key.startsWith(profile + "reading/")) continue;
-    const id = row.key.slice((profile + "reading/").length),
-      book = books.get(id);
-    if (book) Object.assign(book, JSON.parse(row.value));
-  }
-  return { books: [...books.values()], prefs, folders };
+export interface LibraryState extends Overview {
+  prefs: Preferences;
+  revision: number;
 }
-export async function loadCatalog() {
-  const rows = await files.records();
-  snapshot = decodeCatalog(rows);
-  versions.clear();
-  values.clear();
-  for (const row of rows) {
-    versions.set(row.key, row.version);
-    values.set(row.key, row.value);
-  }
+let snapshot: LibraryState = {
+  prefs: defaults,
+  folders: [],
+  version: 0,
+  revision: 0,
+  nextDeletion: null,
+  lastDeletion: null,
+  deletionCount: 0,
+};
+export async function loadCatalog(booksChanged = true) {
+  const state = await files.overview();
+  snapshot = {
+    ...state,
+    prefs: { ...defaults, ...state.prefs },
+    revision: snapshot.revision + Number(booksChanged),
+  };
   listeners.forEach((f) => f());
 }
 export const catalog = {
@@ -60,97 +42,153 @@ export const catalog = {
   },
 };
 let tail = Promise.resolve();
-/** Serialize read/modify/write actions; publish only after the transaction commits. */
-export function update(edit: (current: Catalog) => Partial<Catalog>) {
-  const job = tail.then(async () => {
-    const next = { ...snapshot, ...edit(snapshot) },
-      changes: Change[] = [];
-    function change(key: string, value: unknown) {
-      const json = JSON.stringify(value);
-      if (values.get(key) !== json)
-        changes.push({ key, value: json, expected: versions.get(key) ?? 0 });
-    }
-    if (next.books !== snapshot.books) {
-      const old = new Map(snapshot.books.map((b) => [b.id, b]));
+export function withCatalog<T>(work: () => Promise<T>) {
+  const job = tail.then(work);
+  tail = job.then(
+    () => {},
+    () => {},
+  );
+  return job;
+}
+async function commitBatch(batch: Batch) {
+  try {
+    return await files.commit(batch);
+  } catch (error) {
+    await loadCatalog();
+    throw error;
+  }
+}
+function metadata(b: Book): BookMetadata {
+  const {
+    id,
+    title,
+    en,
+    author,
+    type,
+    folder,
+    style,
+    size,
+    pinned,
+    added,
+    filename,
+    object,
+    cover,
+    deleteAfter,
+  } = b;
+  return {
+    id,
+    title,
+    en,
+    author,
+    type,
+    folder,
+    style,
+    size,
+    pinned,
+    added,
+    filename,
+    object,
+    cover,
+    deleteAfter,
+  };
+}
+function reading(b: Book): ReadingState {
+  const { progress, chapter, sectionIndex, location, readAt } = b;
+  return { progress, chapter, sectionIndex, location, readAt };
+}
+export function update(
+  edit: (current: Catalog) => Partial<Catalog> | Promise<Partial<Catalog>>,
+  selection?: Selection,
+) {
+  return withCatalog(async () => {
+    const rows = selection ? await files.select(selection) : [];
+    const current = {
+      books: rows,
+      prefs: snapshot.prefs,
+      folders: snapshot.folders,
+    };
+    const next = await edit(current);
+    const batch: Batch = {};
+    if (next.books) {
+      const previous = new Map(rows.map((row) => [row.id, row]));
       for (const book of next.books) {
-        if (old.get(book.id) === book) continue;
-        const { progress, chapter, sectionIndex, location, readAt, ...shared } =
-          book;
-        change("books/" + book.id, shared);
-        change(profile + "reading/" + book.id, {
-          progress,
-          chapter,
-          sectionIndex,
-          location,
-          readAt,
-        });
+        const old = previous.get(book.id);
+        if (book === old) continue;
+        const fields = metadata(book),
+          position = reading(book);
+        if (!old || JSON.stringify(metadata(old)) !== JSON.stringify(fields))
+          (batch.books ??= []).push({
+            book: fields,
+            expected: old?.bookVersion ?? 0,
+          });
+        if (!old || JSON.stringify(reading(old)) !== JSON.stringify(position))
+          (batch.reading ??= []).push({
+            id: book.id,
+            reading: position,
+            expected: old?.readingVersion ?? 0,
+          });
       }
     }
-    if (next.prefs !== snapshot.prefs) change(profile + "settings", next.prefs);
-    if (next.folders !== snapshot.folders) change("folders", next.folders);
-    if (changes.length) await files.commit(changes);
-    changes.forEach((c) => {
-      versions.set(c.key, c.expected + 1);
-      values.set(c.key, c.value);
-    });
-    snapshot = next;
-    listeners.forEach((f) => f());
+    if (next.folders || next.prefs)
+      batch.config = {
+        folders: next.folders ?? current.folders,
+        prefs: next.prefs ?? current.prefs,
+        version: snapshot.version,
+      };
+    if (!Object.keys(batch).length) return;
+    await commitBatch(batch);
+    await loadCatalog(!!(batch.books || batch.reading));
   });
-  tail = job.catch(() => {});
-  return job;
 }
 export const patchPrefs = (patch: Partial<Preferences>) =>
   update((s) => ({ prefs: { ...s.prefs, ...patch } }));
 export const patchBooks = (ids: string[], patch: Partial<Book>) =>
-  update((s) => ({
-    books: s.books.map((b) => (ids.includes(b.id) ? { ...b, ...patch } : b)),
-  }));
+  update(
+    (s) => ({
+      books: s.books.map((b) => ({ ...b, ...patch })),
+    }),
+    { ids },
+  );
+function writeFolders(folders: string[], collection?: Batch["collection"]) {
+  return commitBatch({
+    config: { folders, prefs: snapshot.prefs, version: snapshot.version },
+    collection,
+  });
+}
 export function saveCollection(previous: string, name: string) {
-  return update(({ folders, books }) => {
+  return withCatalog(async () => {
+    const folders = snapshot.folders;
     if (!name.trim()) throw new Error(t("error.folderName"));
     if (previous && !folders.includes(previous))
       throw new Error(t("error.folderMissing"));
-    if (name === previous) return {};
+    if (previous === name) return;
     if (folders.includes(name)) throw new Error(t("error.folderExists"));
-    if (!previous) return { folders: [...folders, name] };
-    return {
-      folders: folders.map((folder) => (folder === previous ? name : folder)),
-      books: books.map((book) =>
-        book.folder === previous ? { ...book, folder: name } : book,
-      ),
-    };
+    await writeFolders(
+      previous
+        ? folders.map((f) => (f === previous ? name : f))
+        : [...folders, name],
+      previous ? { from: previous, to: name } : undefined,
+    );
+    await loadCatalog(!!previous);
   });
 }
-export async function removeCollection(name: string) {
-  if (!name) return;
-  let index = -1;
-  const members = new Set<string>();
-  await update(({ folders, books }) => {
-    index = folders.indexOf(name);
-    if (index < 0) return {};
-    return {
-      folders: folders.filter((folder) => folder !== name),
-      books: books.map((book) => {
-        if (book.folder !== name) return book;
-        members.add(book.id);
-        return { ...book, folder: "" };
-      }),
-    };
+export function removeCollection(name: string) {
+  return withCatalog(async () => {
+    const index = snapshot.folders.indexOf(name);
+    if (!name || index < 0) return;
+    const members = await writeFolders(
+      snapshot.folders.filter((f) => f !== name),
+      { from: name, to: "" },
+    );
+    await loadCatalog();
+    return () =>
+      withCatalog(async () => {
+        const folders = snapshot.folders.slice();
+        if (!folders.includes(name)) folders.splice(index, 0, name);
+        await writeFolders(folders, { members, from: "", to: name });
+        await loadCatalog();
+      });
   });
-  if (index < 0) return;
-  return () =>
-    update(({ folders, books }) => {
-      const restored = folders.slice();
-      if (!restored.includes(name)) restored.splice(index, 0, name);
-      return {
-        folders: restored,
-        books: books.map((book) =>
-          members.has(book.id) && !book.folder
-            ? { ...book, folder: name }
-            : book,
-        ),
-      };
-    });
 }
 export async function bookSource(book: Book) {
   if (book.object) return files.url(book.object);

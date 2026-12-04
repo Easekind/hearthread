@@ -429,6 +429,10 @@ replace(
 );
 component("deleteModal", read("library-dialogs.js"));
 replace(
+  html.split("\n").find((line) => line.startsWith("'confirm-delete':")),
+  "'confirm-delete':confirmBookDeletion,",
+);
+replace(
   html.split("\n").find((line) => line.startsWith("'book-rename':")),
   "'book-rename':renameBookDialog,",
 );
@@ -479,4 +483,5 @@ html = html.replace(
 const oldPreview = html.indexOf("function readerSpecimen(b,isPdf,isMd)");
 if (oldPreview >= 0)
   html = html.slice(0, oldPreview) + html.slice(html.indexOf("\n", oldPreview));
+replace("view==='grid'?spatialShelf(list):bookList(list)", "pagedShelf(list)");
 fs.writeFileSync(new URL("index.html", import.meta.url), html);

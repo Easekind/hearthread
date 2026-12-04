@@ -3,7 +3,14 @@ import type { Locale } from "./i18n";
 export type Format = "EPUB" | "PDF" | "MD";
 export const themeOptions = ["light", "paper", "dark", "system"] as const;
 export type Theme = (typeof themeOptions)[number];
-export interface Book {
+export interface EpubCover {
+  offset: number;
+  compressedSize: number;
+  size: number;
+  method: 0 | 8;
+  mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+}
+export interface BookMetadata {
   id: string;
   title: string;
   en: string;
@@ -11,19 +18,22 @@ export interface Book {
   type: Format;
   folder: string;
   style: string;
-  progress: number;
-  chapter: string;
-  sectionIndex?: number;
   size: string;
   pinned: boolean;
-  readAt: number;
   added: number;
   filename: string;
   object?: string;
-  cover?: string;
-  location?: string;
-  deleted?: boolean;
+  cover?: EpubCover;
+  deleteAfter?: number;
 }
+export interface ReadingState {
+  progress: number;
+  chapter: string;
+  readAt: number;
+  location?: string;
+  sectionIndex?: number;
+}
+export interface Book extends BookMetadata, ReadingState {}
 export interface Preferences {
   locale: Locale;
   theme: Theme;

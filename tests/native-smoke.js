@@ -29,7 +29,7 @@
     while (Date.now() < end) {
       const alert = document.querySelector(".reader [role=alert]");
       if (alert) throw Error(alert.innerText);
-      const value = check();
+      const value = await check();
       if (value) return value;
       await sleep(50);
     }
@@ -79,12 +79,29 @@
   };
   try {
     await until(() => query(".studio-heading"), "library");
-    const initial = await ipc("catalog");
+    const list = async () =>
+      (
+        await ipc("query_books", {
+          query: {
+            folder: "",
+            search: "",
+            sort: "added",
+            locale: "en",
+            offset: 0,
+            limit: 24,
+          },
+        })
+      ).books;
+    const initial = await list();
     await note("catalog " + initial.length);
     if (initial.length) {
       const database = new Uint8Array(await ipc("catalog_snapshot"));
-      const records = await ipc("snapshot_records", database);
-      if (JSON.stringify(initial) !== JSON.stringify(records))
+      const records = await ipc("inspect_snapshot", database);
+      if (
+        JSON.stringify(
+          initial.slice().sort((a, b) => a.id.localeCompare(b.id)),
+        ) !== JSON.stringify(records.books)
+      )
         throw Error(
           "Standalone SQLite snapshot differs from the committed catalog",
         );
@@ -147,23 +164,11 @@
     await click('button[aria-label="关闭面板"]');
     log.push("imported Sora is identified in native typography settings");
     if (initial.length) {
-      const saved = initial.find(
-        (r) =>
-          r.key.startsWith("books/") &&
-          JSON.parse(r.value).filename === "native-check.md",
-      );
-      const progress =
-        saved &&
-        initial.find(
-          (r) =>
-            r.key === "profiles/local/reading/" + JSON.parse(saved.value).id,
-        );
-      if (!progress || !Number(JSON.parse(progress.value).location))
-        throw Error(
-          "Missing persisted reading position " + JSON.stringify(progress),
-        );
+      const saved = initial.find((book) => book.filename === "native-check.md");
+      if (!saved?.readingVersion || !Number(saved.location))
+        throw Error("Missing persisted reading position");
       log.push("SQLite catalog and position survived reload");
-      const digest = JSON.parse(saved.value).object;
+      const digest = saved.object;
       await click('[data-focus-book="' + digest + '"]');
       await click(".read-button");
       await until(
@@ -183,6 +188,46 @@
         "restore selected Markdown heading",
       );
       log.push("reopened original Markdown with its selected heading");
+      await click('button[aria-label="关闭目录"]');
+      await click('button[aria-label="返回书库"]');
+      const remove = async () => {
+        const menu = await until(
+          () => query('[data-book-menu="' + digest + '"]'),
+          "book menu",
+        );
+        menu.focus();
+        menu.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+        );
+        await click('[role="menuitem"].destructive');
+        (await until(() => button("删除 1 本书"), "confirm deletion")).click();
+        await until(
+          () => !query('[data-focus-book="' + digest + '"]'),
+          "book removed",
+        );
+      };
+      await remove();
+      (await until(() => button("撤销"), "undo deletion")).click();
+      await until(
+        () => query('[data-focus-book="' + digest + '"]'),
+        "book restored",
+      );
+      if (!(await ipc("object_path", { digest })))
+        throw Error("Missing restored book");
+      await remove();
+      await until(
+        async () =>
+          !(await ipc("select_books", { selection: { ids: [digest] } })).length,
+        "purge expired book and progress",
+      );
+      const missing = await ipc("object_path", { digest }).then(
+        () => false,
+        (error) => error === "error.missingOriginal",
+      );
+      if (!missing) throw Error("Deleted original still accessible");
+      log.push(
+        "undo restored the Markdown original; expiry removed the file, catalog and position",
+      );
       await ipc("plugin:event|emit", {
         event: "smoke-result",
         payload: { ok: true, log },
@@ -269,9 +314,7 @@
     );
     (await until(() => button("导入 3 本"), "queue")).click();
     await until(() => !query(".app-modal"), "commit native import");
-    const records = (await ipc("catalog"))
-      .filter((r) => r.key.startsWith("books/"))
-      .map((r) => JSON.parse(r.value));
+    const records = await list();
     if (
       records.length !== 3 ||
       records.some((book) => book.folder !== "iOS 笔记")
@@ -279,6 +322,16 @@
       throw Error(
         "Expected all three SQLite book records in the new collection",
       );
+    const jacket = records.find((book) => book.cover);
+    if (jacket) {
+      await until(
+        () =>
+          query('[data-wall-id="' + jacket.id + '"] img.import-cover')
+            ?.naturalWidth > 0,
+        "decode EPUB cover from the original",
+      );
+      await note("decoded EPUB cover from its stored byte range");
+    }
     const filter = query("#collection-filter");
     filter.focus();
     filter.dispatchEvent(
@@ -293,13 +346,8 @@
       () => filter.textContent === "全部分类",
       "clear deleted collection filter",
     );
-    const detached = (await ipc("catalog")).filter((row) =>
-      row.key.startsWith("books/"),
-    );
-    if (
-      detached.length !== 3 ||
-      detached.some((row) => JSON.parse(row.value).folder !== "")
-    )
+    const detached = await list();
+    if (detached.length !== 3 || detached.some((row) => row.folder !== ""))
       throw Error("Expected all books to survive without a collection");
     (await until(() => button("撤销"), "undo collection removal")).click();
     await until(

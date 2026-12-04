@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { patchPrefs } from "./catalog";
+import { update } from "./catalog";
 import { files } from "./files";
 
 export const fontExtensions = ["otf", "ttf", "woff2"];
@@ -18,10 +18,13 @@ async function applyFont(bytes: Uint8Array<ArrayBuffer>) {
   } catch {
     throw new Error(t("error.invalidFont"));
   }
-  await patchPrefs({
-    customFont: await files.put(new Blob([bytes])),
-    fontFamily: "custom",
-  });
+  await update(async ({ prefs }) => ({
+    prefs: {
+      ...prefs,
+      customFont: await files.put(new Blob([bytes])),
+      fontFamily: "custom",
+    },
+  }));
 }
 
 export async function importFontFile(file: File) {

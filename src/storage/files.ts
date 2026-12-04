@@ -1,3 +1,10 @@
+import type {
+  Book,
+  BookMetadata,
+  ReadingState,
+  Preferences,
+  Catalog,
+} from "../model";
 import { nativeError } from "../i18n";
 import {
   invoke as tauriInvoke,
@@ -8,22 +15,50 @@ export interface LibraryLocation {
   label: string;
   open?: () => Promise<void>;
 }
-export interface Row {
-  key: string;
-  value: string;
+export interface BookRow extends Book {
+  bookVersion: number;
+  readingVersion: number;
+}
+export interface Config {
+  prefs: Partial<Preferences>;
+  folders: string[];
   version: number;
 }
-export interface Change {
-  key: string;
-  value: string;
-  expected: number;
+export interface Overview extends Config {
+  nextDeletion: number | null;
+  lastDeletion: number | null;
+  deletionCount: number;
 }
-/** Keys and revisions are portable. Native file paths never enter book records. */
+export type Selection = { ids: string[] } | { deadline: number };
+export interface BookQuery {
+  folder: string;
+  search: string;
+  sort: Preferences["sort"];
+  locale: Preferences["locale"];
+  offset: number;
+  limit: number;
+}
+export interface BookPage {
+  books: BookRow[];
+  total: number;
+}
+export interface Batch {
+  books?: { book: BookMetadata; expected: number }[];
+  reading?: { id: string; reading: ReadingState; expected: number }[];
+  config?: Config;
+  collection?: { from: string; to: string; members?: string[] };
+}
 export interface LibraryFiles {
-  records(): Promise<Row[]>;
+  overview(): Promise<Overview>;
+  select(selection: Selection): Promise<BookRow[]>;
+  query(query: BookQuery): Promise<BookPage>;
+  coverBytes(id: string): Promise<Uint8Array<ArrayBuffer>>;
   snapshot(): Promise<ArrayBuffer>;
-  snapshotRecords(database: Uint8Array): Promise<Row[]>;
-  commit(changes: Change[]): Promise<void>;
+  inspectSnapshot(
+    database: Uint8Array,
+  ): Promise<Omit<Catalog, "prefs"> & Config>;
+  commit(batch: Batch): Promise<string[]>;
+  purgeDeleted(now: number): Promise<void>;
   put(blob: Blob): Promise<string>;
   url(key: string): Promise<{ url: string; release(): void }>;
   location(): Promise<LibraryLocation>;
@@ -40,10 +75,19 @@ async function invoke<T>(
   }
 }
 export const files: LibraryFiles = {
-  records: () => invoke("catalog"),
+  overview: () => invoke("library_overview"),
+  select: (selection) => invoke("select_books", { selection }),
+  query: (query) => invoke("query_books", { query }),
+  async coverBytes(id) {
+    // WebViews using the message bridge can deliver raw IPC bytes as a number array.
+    return new Uint8Array(
+      await invoke<ArrayBuffer | number[]>("cover_bytes", { id }),
+    );
+  },
   snapshot: () => invoke("catalog_snapshot"),
-  snapshotRecords: (database) => invoke("snapshot_records", database),
-  commit: (changes) => invoke("commit", { changes }),
+  inspectSnapshot: (database) => invoke("inspect_snapshot", database),
+  commit: (batch) => invoke("commit", { batch }),
+  purgeDeleted: (now) => invoke("purge_deleted", { now }),
   async put(blob) {
     const id = await invoke<number>("begin_object", { size: blob.size });
     try {

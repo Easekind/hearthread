@@ -2,11 +2,12 @@ import { t, locales } from "../i18n";
 import { zipSync, unzipSync } from "fflate";
 import { z } from "zod";
 import { files } from "./files";
-import { decodeCatalog, update } from "./catalog";
+import { update, withCatalog } from "./catalog";
 import { saveFile } from "./transfer";
 import { defaults, themeOptions, type Catalog } from "../model";
 import { isSystemFont, typeLimits } from "../reader/typography";
 import edition from "../library/edition.json";
+const snapshotName = "library.sqlite3";
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string(),
   numeric = z.number().finite();
@@ -28,9 +29,21 @@ const book = z
     added: numeric,
     filename: text,
     object: digest.optional(),
-    cover: digest.optional(),
+    cover: z
+      .object({
+        offset: z.number().int().nonnegative(),
+        compressedSize: z.number().int().positive(),
+        size: z.number().int().positive(),
+        method: z.union([z.literal(0), z.literal(8)]),
+        mediaType: z.enum([
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "image/gif",
+        ]),
+      })
+      .optional(),
     location: text.optional(),
-    deleted: z.boolean().optional(),
   })
   .refine((b) =>
     b.object
@@ -68,14 +81,15 @@ const schema = z.object({
 });
 const keys = (s: Catalog) =>
   new Set(
-    [...s.books.flatMap((b) => [b.object, b.cover]), s.prefs.customFont].filter(
+    [...s.books.map((b) => b.object), s.prefs.customFont].filter(
       (key): key is string => !!key,
     ),
   );
-export async function backup() {
+async function backupEntries() {
   const database = new Uint8Array(await files.snapshot());
-  const snapshot = decodeCatalog(await files.snapshotRecords(database));
-  const entries: Record<string, Uint8Array> = { "catalog.sqlite3": database };
+  const data = await files.inspectSnapshot(database);
+  const snapshot = { ...data, prefs: { ...defaults, ...data.prefs } };
+  const entries: Record<string, Uint8Array> = { [snapshotName]: database };
   for (const key of keys(snapshot)) {
     const object = await files.url(key);
     try {
@@ -86,6 +100,10 @@ export async function backup() {
       object.release();
     }
   }
+  return entries;
+}
+export async function backup() {
+  const entries = await withCatalog(backupEntries);
   return saveFile(
     "hearthread-backup.zip",
     new Blob([new Uint8Array(zipSync(entries, { level: 0 }))]),
@@ -94,25 +112,31 @@ export async function backup() {
 export async function restore(file: File) {
   const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), {
     filter: (f) =>
-      f.name === "catalog.sqlite3" || /^objects\/[a-f0-9]{64}$/.test(f.name),
+      f.name === snapshotName || /^objects\/[a-f0-9]{64}$/.test(f.name),
   });
-  const database = entries["catalog.sqlite3"];
+  const database = entries[snapshotName];
   if (!database) throw new Error(t("error.backupDatabase"));
-  const snapshot = schema.parse(
-    decodeCatalog(await files.snapshotRecords(database)),
-  );
-  for (const key of keys(snapshot)) {
-    const bytes = entries["objects/" + key];
-    if (!bytes || (await files.put(new Blob([new Uint8Array(bytes)]))) !== key)
-      throw new Error(t("error.verify"));
-  }
-  await update((s) => {
-    const merged = new Map(s.books.map((b) => [b.id, b]));
-    snapshot.books.forEach((b) => merged.set(b.id, b));
-    return {
-      books: [...merged.values()],
-      folders: [...new Set([...s.folders, ...snapshot.folders])],
-      prefs: { ...defaults, ...snapshot.prefs },
-    };
+  const data = await files.inspectSnapshot(database);
+  const snapshot = schema.parse({
+    ...data,
+    prefs: { ...defaults, ...data.prefs },
   });
+  await update(
+    async (s) => {
+      for (const key of keys(snapshot)) {
+        const bytes = entries["objects/" + key];
+        if (
+          !bytes ||
+          (await files.put(new Blob([new Uint8Array(bytes)]))) !== key
+        )
+          throw new Error(t("error.verify"));
+      }
+      return {
+        books: snapshot.books,
+        folders: [...new Set([...s.folders, ...snapshot.folders])],
+        prefs: { ...defaults, ...snapshot.prefs },
+      };
+    },
+    { ids: snapshot.books.map((book) => book.id) },
+  );
 }

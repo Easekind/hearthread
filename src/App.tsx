@@ -1,3 +1,4 @@
+import { undoBookDeletion } from "./storage/deletion";
 import { t } from "./i18n";
 import { Toast, type Notice, type Notify } from "./ui/Toast";
 import {
@@ -21,6 +22,7 @@ import { useResolvedTheme } from "./ui/useResolvedTheme";
 import { Brand, Icon, Tool, useObjectUrl } from "./ui/controls";
 import { Shelf, type Action } from "./library/Shelf";
 import { LibraryDialog } from "./library/Dialogs";
+import { files } from "./storage/files";
 import type { Book } from "./model";
 import { exportBooks } from "./storage/transfer";
 const Reader = lazy(() => import("./reader/Reader")),
@@ -43,18 +45,46 @@ export default function App() {
   const [dialog, setDialog] = useState<{ kind: Action; books: Book[] } | null>(
       null,
     ),
-    [notice, setNotice] = useState<Notice | null>(null);
+    [notice, setNotice] = useState<Notice | null>(() => {
+      const deadline = data.lastDeletion ?? 0,
+        count = deadline > Date.now() ? data.deletionCount : 0;
+      return count
+        ? {
+            text: t("notice.deleted", { count }),
+            undo: () => undoBookDeletion(deadline),
+            deadline,
+          }
+        : null;
+    });
   const search = useRef<HTMLInputElement>(null),
     composingSearch = useRef(false),
     searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     returnTo = useRef<HTMLElement | null>(null);
-  const active = hash.startsWith("read-")
-      ? data.books.find((b) => b.id === hash.slice(5) && !b.deleted)
-      : undefined,
+  const bookId = hash.startsWith("read-") ? hash.slice(5) : "";
+  const [opened, setOpened] = useState<Book>();
+  useEffect(() => {
+    if (!bookId) {
+      setOpened(undefined);
+      return;
+    }
+    let live = true;
+    files
+      .select({ ids: [bookId] })
+      .then(([book]) => {
+        if (live) setOpened(book && !book.deleteAfter ? book : undefined);
+      })
+      .catch((error) => {
+        if (live) setNotice({ text: String(error) });
+      });
+    return () => {
+      live = false;
+    };
+  }, [bookId]);
+  const active = bookId && opened?.id === bookId ? opened : undefined,
     settings = hash === "settings",
     layer = !!active || settings;
-  const notify: Notify = useCallback((text, undo) => {
-    setNotice({ text, undo });
+  const notify: Notify = useCallback((text, undo, deadline) => {
+    setNotice({ text, undo, deadline });
   }, []);
   const dismissNotice = useCallback(() => setNotice(null), []);
   const close = useCallback(() => {
@@ -148,7 +178,9 @@ export default function App() {
         { duration: 300, easing: "ease-out" },
       );
     }
-    void patchBooks([b.id], { readAt: Date.now() });
+    void patchBooks([b.id], { readAt: Date.now() }).catch((error) =>
+      notify(String(error)),
+    );
     route("read-" + b.id);
   }
   async function saveFolder(previous: string, name: string) {
@@ -356,6 +388,7 @@ export default function App() {
             </header>
             <main className="studio-main" id="main">
               <Shelf
+                enabled={!active}
                 data={data}
                 query={query}
                 clear={clearSearch}

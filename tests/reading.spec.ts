@@ -831,15 +831,15 @@ test("瓦尔登湖双屏跨章时反复打开目录保留选中的章首", async
   await page.goto("/");
   await page.evaluate(async () => {
     const store = Reflect.get(window, "__TAURI_INTERNALS__");
-    const key = "profiles/local/settings";
-    const settings = (await store.invoke("catalog")).find(
-      (row: { key: string }) => row.key === key,
-    );
-    const value = { ...JSON.parse(settings.value), size: 20, leading: 1.95 };
+    const { prefs, folders, version } = await store.invoke("library_overview");
     await store.invoke("commit", {
-      changes: [
-        { key, value: JSON.stringify(value), expected: settings.version },
-      ],
+      batch: {
+        config: {
+          prefs: { ...prefs, size: 20, leading: 1.95 },
+          folders,
+          version,
+        },
+      },
     });
   });
   await page.goto("about:blank");

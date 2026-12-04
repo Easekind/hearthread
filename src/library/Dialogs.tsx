@@ -5,6 +5,7 @@ import { CollectionPicker } from "./CollectionPicker";
 import type { Action } from "./Shelf";
 import type { Book, Catalog } from "../model";
 import { Button, Icon, Modal, Tool } from "../ui/controls";
+import { deleteBooks, undoBookDeletion } from "../storage/deletion";
 import { patchBooks } from "../storage/catalog";
 import {
   bookExtensions,
@@ -28,7 +29,7 @@ export function LibraryDialog({
   toast: ReactNode;
   kind: Action;
   books: Book[];
-  data: Catalog;
+  data: Pick<Catalog, "prefs" | "folders">;
   folder: string;
   close: () => void;
   saveFolder: (previous: string, name: string) => Promise<void>;
@@ -147,9 +148,11 @@ export function LibraryDialog({
         await patchBooks(ids, { title: name.trim() });
       }
       if (kind === "delete") {
-        await patchBooks(ids, { deleted: true });
-        notify(t("notice.deleted", { count: ids.length }), () =>
-          patchBooks(ids, { deleted: false }),
+        const deadline = await deleteBooks(ids);
+        notify(
+          t("notice.deleted", { count: ids.length }),
+          () => undoBookDeletion(deadline),
+          deadline,
         );
       }
       close();

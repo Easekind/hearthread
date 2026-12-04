@@ -964,3 +964,6 @@ html[data-input=pointer] .library-popup button:focus {outline:none}
   .library-tool-actions :is([data-library-menu],.field-trigger) > svg:first-child {display:none}
 }
 
+
+.library-pagination {display:flex;align-items:center;justify-content:center;gap:1rem;padding-block:1rem;font-variant-numeric:tabular-nums}
+.library-pagination button:disabled {opacity:.45}
