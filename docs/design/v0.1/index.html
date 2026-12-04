@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#faf9f7"><meta name="description" content="hearthread 藏书索引交互设计稿。单页书库，阅读优先。"><title>hearthread · 书库 v0.1</title><script src="sample-books.js"></script>
 <script src="publication-paginator.js"></script>
+<script src="markdown-edition.js"></script>
 <style>
 :root {
   color-scheme: light;
@@ -968,8 +969,21 @@ html[data-input=pointer] .library-popup button:focus {outline:none}
 }
 
 
-.library-pagination {display:flex;align-items:center;justify-content:center;gap:1rem;padding-block:1rem;font-variant-numeric:tabular-nums}
+.library-pagination {display:flex;align-items:center;justify-content:flex-end;gap:1rem;padding-block:1rem;font-variant-numeric:tabular-nums}
 .library-pagination button:disabled {opacity:.45}
+
+.studio-workspace {height:100dvh;display:flex;flex-direction:column}
+.studio-topbar,.studio-main > :not(.shelf-scroll) {flex:none}
+.studio-main {display:flex;flex-direction:column;flex:1;min-height:0;width:100%;padding-bottom:0}
+.shelf-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin-inline:calc(-1 * var(--desk-gutter));padding-inline:var(--desk-gutter);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.shelf-scroll:has(.book-wall) {padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+.shelf-scroll thead {position:sticky;top:0;z-index:1;background:var(--color-paper)}
+.library-pagination {padding-bottom:max(1rem,env(safe-area-inset-bottom))}
+
+.book-cover.markdown-cover {container-type:inline-size;background:#fff;color:var(--page-ink)}
+.markdown-jacket {position:absolute;inset:0;text-align:start;padding:24% 10% 0 15%;white-space:normal}
+.markdown-jacket::after {content:"";position:absolute;inset:auto 10% 12% 15%;border-bottom:1px solid currentColor;opacity:.45}
+.markdown-jacket-title {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;font:500 16cqw/1.22 var(--font-reading);letter-spacing:-.025em}
 </style><!-- Embedded Edition Serif: Bodoni Moda. Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -1575,6 +1589,7 @@ const jacketArt={"walden": "data:image/jpeg;base64,/9j//gH7aW1wZWNjYWJsZTpwcm9tc
 // Original demonstration jackets, not scans of published editions. A shared
 // vector coordinate system keeps typesetting intact in the wall and transition.
 function cover(b){
+ if (b.type==='MD' && b.style==='imported') return `<div class="book-cover markdown-cover" aria-hidden="true"><div class="markdown-jacket"><span class="markdown-jacket-title" dir="auto">${esc(b.title)}</span></div><span class="jacket-binding"></span></div>`;
  const text=(x,y,lines,size=36,kind='serif',extra='')=>`<text x="${x}" y="${y}" class="jacket-${kind}" font-size="${size}" ${extra}>${lines.map((s,i)=>`<tspan x="${x}" dy="${i?size*1.08:0}">${esc(s)}</tspan>`).join('')}</text>`;
  const image=(x,y,w,h)=>`<image href="${jacketArt[b.style]}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/>`;
  const ring=(cx,cy,r)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
@@ -1613,7 +1628,7 @@ function spatialInfo(b){return ''}
 const shelfNumber=new Intl.NumberFormat('en',{minimumFractionDigits:1,maximumFractionDigits:1});
 function shelfPercent(b){if(!b.progress&&!b.lastReadOrder)return;return shelfNumber.format(b.progress)+'%'}
 function readingDock(b){const percent=shelfPercent(b);return `<footer class="reading-dock" aria-label="选中书籍"><div class="dock-book"><div class="mini-cover dock-cover" aria-hidden="true">${cover(b)}</div><div><strong>${esc(b.title)}</strong><span>${percent?`已读 ${percent}`:'尚未开始'}${b.chapter?`<span class="dock-chapter"> / ${esc(b.chapter)}</span>`:''}</span></div></div><div class="dock-controls">${btn('previous','上一本','shelf-prev')}${btn('next','下一本','shelf-next')}<button type="button" class="button primary read-button" data-open="${b.id}">${percent?'继续阅读':'开始阅读'}${icon('arrow')}</button></div></footer>`}
-function spatialShelf(list){if(!list.some(b=>b.id===selectedBookId))selectedBookId=list[0]?.id;const b=list.find(b=>b.id===selectedBookId);return `<section class="book-wall" aria-label="藏书书墙">${list.map(x=>`<article class="wall-item ${x.id===b.id?'is-selected':''}" data-wall-id="${x.id}"><button type="button" class="wall-select space-book" data-focus-book="${x.id}" aria-pressed="${x.id===b.id}" aria-label="选择 ${esc(x.title)}"><div class="wall-scene"><div class="wall-object"><div class="wall-paper" aria-hidden="true"></div>${cover(x)}</div><span class="wall-selected">${icon('check')} 已选择</span></div><span class="wall-title">${esc(x.title)}</span><span class="wall-author">${esc(x.author.replace(' / 示例文档',''))}</span></button><div class="wall-meta"><span>${x.type}</span><span>${shelfPercent(x)??'未读'}</span><button type="button" class="icon-button" aria-haspopup="menu" aria-expanded="false" data-book-menu="${x.id}" aria-label="${esc(x.title)} 的更多操作">${icon('more')}</button></div></article>`).join('')}</section>${readingDock(b)}`}
+function spatialShelf(list){if(!list.some(b=>b.id===selectedBookId))selectedBookId=list[0]?.id;const b=list.find(b=>b.id===selectedBookId);return `<div class="shelf-scroll"><section class="book-wall" aria-label="藏书书墙">${list.map(x=>`<article class="wall-item ${x.id===b.id?'is-selected':''}" data-wall-id="${x.id}"><button type="button" class="wall-select space-book" data-focus-book="${x.id}" aria-pressed="${x.id===b.id}" aria-label="选择 ${esc(x.title)}"><div class="wall-scene"><div class="wall-object"><div class="wall-paper" aria-hidden="true"></div>${cover(x)}</div><span class="wall-selected">${icon('check')} 已选择</span></div><span class="wall-title">${esc(x.title)}</span><span class="wall-author">${esc(x.author.replace(' / 示例文档',''))}</span></button><div class="wall-meta"><span>${x.type}</span><span>${shelfPercent(x)??'未读'}</span><button type="button" class="icon-button" aria-haspopup="menu" aria-expanded="false" data-book-menu="${x.id}" aria-label="${esc(x.title)} 的更多操作">${icon('more')}</button></div></article>`).join('')}</section></div>${readingDock(b)}`}
 
 let shelfPage = 0, wallLimit = 24, shelfKey = '';
 function pagedShelf(list) {
@@ -1633,9 +1648,9 @@ function pagedShelf(list) {
       });
       observer.observe(marker);
     });
-    return wall.replace('<footer class="reading-dock"', '<div data-wall-more></div><footer class="reading-dock"');
+    return wall.replace('</section>', '</section><div data-wall-more></div>');
   }
-  const table = bookList(list.slice(shelfPage * 24, (shelfPage + 1) * 24));
+  const table = `<div class="shelf-scroll">${bookList(list.slice(shelfPage * 24, (shelfPage + 1) * 24))}</div>`;
   if (pages <= 1) return table;
   return table + `<nav class="library-pagination" aria-label="藏书分页"><button class="tool-trigger" data-page-step="-1" ${shelfPage ? '' : 'disabled'}>上一页</button><span>${shelfPage + 1} / ${pages}</span><button class="tool-trigger" data-page-step="1" ${shelfPage + 1 === pages ? 'disabled' : ''}>下一页</button></nav>`;
 }
@@ -2081,7 +2096,7 @@ function refreshLibrarySearch(value) {
 }
 
 function library(){return shell(libraryContents())}
-function libraryContents(){const list=visibleBooks();return `<header class="studio-heading"><div class="heading-name"><h1>${query?'搜索藏书':'我的书库'}</h1><span>${list.length} 本</span></div><div class="view-switch" aria-label="书库视图"><button type="button" data-action="grid" class="${view==='grid'?'active':''}" aria-pressed="${view==='grid'}">${icon('grid')}书墙</button><button type="button" data-action="list" class="${view==='list'?'active':''}" aria-pressed="${view==='list'}">${icon('list')}列表</button></div></header>${libraryTools()}${batch ? managementBar(list) : ""}${list.length?(pagedShelf(list)):emptyLibrary()}`}
+function libraryContents(){const list=visibleBooks();return `<header class="studio-heading"><div class="heading-name"><h1>${query?'搜索藏书':'我的书库'}</h1><span>${list.length} 本</span></div><div class="view-switch" aria-label="书库视图"><button type="button" data-action="grid" class="${view==='grid'?'active':''}" aria-pressed="${view==='grid'}">${icon('grid')}书墙</button><button type="button" data-action="list" class="${view==='list'?'active':''}" aria-pressed="${view==='list'}">${icon('list')}列表</button></div></header>${libraryTools()}${batch ? managementBar(list) : ""}${list.length?pagedShelf(list):'<div class="shelf-scroll">'+emptyLibrary()+'</div>'}`}
 
 function readerSpecimen(book,isPdf) {
   return isPdf?`<div class="pdf-stage"><article class="pdf-page"><h1>The Seven Lamps of Architecture</h1><p>John Ruskin</p><h2>Introductory</h2><p>Some years ago, in conversation with an artist whose works, perhaps, alone, in the present day, unite perfection of drawing with resplendence of color, the writer made some inquiry respecting the general means by which this latter quality was most easily to be attained.</p></article></div>`:`<article class="reading-content markdown-content"><h1>${esc(book.title)}</h1><h2>学而篇</h2><p>子曰：“学而时习之，不亦说乎？有朋自远方来，不亦乐乎？人不知而不愠，不亦君子乎？”</p><p>有子曰：“其为人也孝悌，而好犯上者，鲜矣。”</p><h2>为政篇</h2><p>子曰：“为政以德，譬如北辰，居其所而众星共之。”</p></article>`;
@@ -2120,6 +2135,8 @@ customElements.define('edition-pages', class extends HTMLElement {
   connectedCallback() {
     const pager=this.pager=document.createElement('foliate-paginator');
     this.append(pager);
+    this.gestures=new AbortController();
+    this.turns=EditionPagination.bind(pager,this.gestures.signal);
     const dual=spreadViewport.matches && preferredLayout==='double';
     const width=this.clientWidth;
     const margin=dual?Math.min(48,Math.round(width*.035)):48;
@@ -2159,7 +2176,7 @@ customElements.define('edition-pages', class extends HTMLElement {
     const css=getComputedStyle(this.closest('.reader'));
     this.pager.setStyles('::highlight(found-passage){background:#f2c56e;color:#302214}html,body{color:'+css.getPropertyValue('--reader-ink')+'!important;background:'+css.getPropertyValue('--reader-paper')+'!important}body,p,li,blockquote{font-family:'+readerFonts()+'!important;font-size:'+fontSize+'px!important;line-height:'+leading+'!important}');
   }
-  disconnectedCallback(){this.pager.destroy()}
+  disconnectedCallback(){this.gestures.abort();this.pager.destroy()}
 });
 const spreadViewport = matchMedia('(min-width: 720px) and (min-height: 500px)');
 let preferredLayout = 'single';
@@ -2481,13 +2498,14 @@ document.addEventListener('keydown',event=>{
 
 function states(){return shell(`${header('状态设计','让等待、出错和重新开始，都有清楚的下一步。')}<div class="state-list"><section class="state-card"><h2>空书库</h2><p>把第一本书带进来。支持 EPUB、PDF 和 Markdown。</p><button type="button" class="button primary" data-action="import">${icon('plus')}导入书籍</button></section><section class="state-card"><h2>正在准备书籍</h2><div class="skeleton" style="width:75%"></div><div class="skeleton" style="width:52%"></div><p>正在读取目录。你可以先返回书库。</p><button type="button" class="button" data-route="library">返回书库</button></section><section class="state-card"><h2>${icon('alert')} 无法打开这本书</h2><p>文件内容不完整。原始文件仍在，请重新导入一个有效副本。</p><button type="button" class="button" data-action="import">重新导入</button></section><section class="state-card"><h2>阅读位置尚未保存</h2><p>书库文件夹暂时不可写。请检查权限后重试，当前页面会保持打开。</p><button type="button" class="button" data-action="retry-save">${icon('refresh')}重试保存</button></section><section class="state-card"><h2>没有可搜索的文字</h2><p>这份 PDF 由扫描图片组成，可以继续阅读。当前版本不提供 OCR。</p><button type="button" class="button" data-route="pdf">打开 PDF</button></section><section class="state-card"><h2>有 1 个文件未导入</h2><p>其余书籍已加入书库。失败的文件可以单独重试，不必重新开始。</p><button type="button" class="button" data-action="import-result">查看导入结果</button></section></div>`)}
 function surfaceMarkup(name){rawSurface=true;try{return name==='settings'?settings():states()}finally{rawSurface=false}}
-function renderCore(){const focused=document.activeElement;const focusKey=focused?.id?{id:focused.id}:focused?.dataset.action?{action:focused.dataset.action}:focused?.dataset.setting?{setting:focused.dataset.setting}:focused?.dataset.theme?{theme:focused.dataset.theme}:focused?.dataset.paper?{paper:focused.dataset.paper}:focused?.dataset.bookMenu?{bookMenu:focused.dataset.bookMenu}:focused?.dataset.filter?{filter:focused.dataset.filter}:focused?.hasAttribute('data-folder-scope')?{folderScope:focused.dataset.folderScope}:null;
+function renderCore(){const shelfScroll=document.querySelector('.shelf-scroll')?.scrollTop||0;const previousShelfKey=shelfKey,previousPage=shelfPage;const focused=document.activeElement;const focusKey=focused?.id?{id:focused.id}:focused?.dataset.action?{action:focused.dataset.action}:focused?.dataset.setting?{setting:focused.dataset.setting}:focused?.dataset.theme?{theme:focused.dataset.theme}:focused?.dataset.paper?{paper:focused.dataset.paper}:focused?.dataset.bookMenu?{bookMenu:focused.dataset.bookMenu}:focused?.dataset.filter?{filter:focused.dataset.filter}:focused?.hasAttribute('data-folder-scope')?{folderScope:focused.dataset.folderScope}:null;
  const layerBefore=document.querySelector('.layer-scroll');const y=layerBefore?.scrollTop||0;
  const theme=shellTheme==='system'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):shellTheme;document.body.className=theme==='light'?'':`theme-${theme}`;
  document.body.classList.toggle('has-library-layer',!!(readingOpen||libraryPanel));
  if(readingOpen&&document.querySelector('#app .studio'))document.querySelector('#app .studio').inert=true;else if(!layerBefore || !(readingOpen||libraryPanel))document.querySelector('#app').innerHTML=library();if(mobileNav){document.querySelector('.studio-workspace').inert=true;document.querySelector('.studio-nav').setAttribute('role','dialog');document.querySelector('.studio-nav').setAttribute('aria-modal','true');}
  document.querySelector('#library-layer').innerHTML=readingOpen?`<section class="reading-layer layer-scroll" role="dialog" aria-modal="true" aria-label="阅读书籍" tabindex="-1">${reader()}</section>`:libraryPanel?`<div class="library-scrim" data-action="close-library-panel"></div><section class="library-drawer layer-scroll" role="dialog" aria-modal="true" aria-label="${libraryPanel==='settings'?'设置':'状态示例'}" tabindex="-1"><div class="sheet-grab" aria-hidden="true"><i></i></div><button type="button" class="icon-button drawer-close" data-action="close-library-panel" aria-label="关闭面板">${icon('close')}</button>${surfaceMarkup(libraryPanel)}</section>`:'';
  document.querySelector('#menu-root').innerHTML='';
+ if(previousShelfKey===shelfKey&&previousPage===shelfPage)document.querySelector('.shelf-scroll')?.scrollTo(0,shelfScroll);
  const layer=document.querySelector('.layer-scroll');if(layer)layer.scrollTop=y;syncBrowserChrome();
  if(focusKey){const match=focusKey.id?document.getElementById(focusKey.id):[...document.querySelectorAll('button')].find(el=>Object.entries(focusKey).every(([k,v])=>el.dataset[k]===v));if(match&&!match.closest('[inert]'))match.focus({preventScroll:true})}
 }
@@ -2502,9 +2520,9 @@ function positionShelf(){}
 function stepBook(step){const list=visibleBooks();if(list.length<2)return;const index=list.findIndex(b=>b.id===selectedBookId);selectBook(list[(index+step+list.length)%list.length].id)}
 function animateBookJourney(markup,from,to,opening){if(motionPreference()||!from?.width||!to?.width)return;motionGhost?.remove();const g=document.createElement('div');g.className='book-journey';g.inert=true;g.setAttribute('aria-hidden','true');g.style.left=to.left+'px';g.style.top=to.top+'px';g.innerHTML=`<div class="journey-page"><span>hearthread</span><h2>${esc(books.find(book=>book.id===activeBook)?.title || '')}</h2></div><div class="journey-cover">${markup}</div>`;document.body.append(g);motionGhost=g;const start=`translate(${from.left-to.left}px,${from.top-to.top}px) scale(${from.width/240},${from.height/336})`;const end=`translate(0,0) scale(${to.width/240},${to.height/336})`;const duration=opening?280:240;g.animate([{transform:start,opacity:1,easing:'cubic-bezier(.16,1,.3,1)'},{transform:end,opacity:1,offset:opening?.82:1},{transform:end,opacity:opening?0:1}],{duration,easing:'linear'}).finished.then(()=>{g.remove();if(motionGhost===g)motionGhost=null}).catch(()=>g.remove());g.querySelector('.journey-cover').animate(opening?[{transform:'rotateY(0deg)'},{transform:'rotateY(0deg)',offset:.34,easing:'cubic-bezier(.16,1,.3,1)'},{transform:'rotateY(-155deg)',offset:.82},{transform:'rotateY(-155deg)'}]:[{transform:'rotateY(-120deg)'},{transform:'rotateY(0deg)',offset:.6},{transform:'rotateY(0deg)'}],{duration,easing:'linear',fill:'forwards'})}
 
-function openPanel(name){returnControl=name==='settings'?'library-settings':'library-states';if(mobileNav){mobileNav=false;returnControl='toggle-nav'}libraryScroll=window.scrollY;libraryPanel=name;render();document.querySelector('.library-drawer').focus();presentSheet()}
+function openPanel(name){returnControl=name==='settings'?'library-settings':'library-states';if(mobileNav){mobileNav=false;returnControl='toggle-nav'}libraryScroll=document.querySelector('.shelf-scroll')?.scrollTop||0;libraryPanel=name;render();document.querySelector('.library-drawer').focus();presentSheet()}
 function closeLibraryLayer(){if(libraryPanel&&dismissSheet())return;finishClosingLayer()}
-function finishClosingLayer(){globalThis.CSS?.highlights?.delete('found-passage');const opening=document.querySelector('.reading-layer')?.getAnimations().some(a=>a.id==='open-book');const wasReading=readingOpen,b=books.find(x=>x.id===activeBook),markup=b?cover(b):'';clearMotion();libraryPanel='';readingOpen=false;readerPanel='';focusMode=false;route='library';const initialParams=new URLSearchParams(location.search);query=initialParams.get('q')||'';filter='all';sort=['recent','added','title'].includes(initialParams.get('sort'))?initialParams.get('sort'):'recent';folderFilter=initialParams.get('folder')||'';view=initialParams.get('view')==='list'?'list':'grid';render();window.scrollTo(0,libraryScroll);const target=wasReading?(document.querySelector(`.space-book[data-focus-book="${activeBook}"]`)||document.querySelector(`[data-open="${activeBook}"]`)):document.querySelector(`[data-action="${returnControl}"]`);target?.focus({preventScroll:true});if(wasReading&&target&&!opening){const coverTarget=target.querySelector('.book-cover')||target.closest('.title-cell')?.querySelector('.book-cover');const to=coverTarget?.getBoundingClientRect()||target.getBoundingClientRect();const width=Math.min(230,innerWidth*.45),height=width*1.4;animateBookJourney(markup,{left:innerWidth/2-width/2,top:Math.max(90,innerHeight/2-height/2),width,height},to,false)}}
+function finishClosingLayer(){globalThis.CSS?.highlights?.delete('found-passage');const opening=document.querySelector('.reading-layer')?.getAnimations().some(a=>a.id==='open-book');const wasReading=readingOpen,b=books.find(x=>x.id===activeBook),markup=b?cover(b):'';clearMotion();libraryPanel='';readingOpen=false;readerPanel='';focusMode=false;route='library';const initialParams=new URLSearchParams(location.search);query=initialParams.get('q')||'';filter='all';sort=['recent','added','title'].includes(initialParams.get('sort'))?initialParams.get('sort'):'recent';folderFilter=initialParams.get('folder')||'';view=initialParams.get('view')==='list'?'list':'grid';render();document.querySelector('.shelf-scroll')?.scrollTo(0,libraryScroll);const target=wasReading?(document.querySelector(`.space-book[data-focus-book="${activeBook}"]`)||document.querySelector(`[data-open="${activeBook}"]`)):document.querySelector(`[data-action="${returnControl}"]`);target?.focus({preventScroll:true});if(wasReading&&target&&!opening){const coverTarget=target.querySelector('.book-cover')||target.closest('.title-cell')?.querySelector('.book-cover');const to=coverTarget?.getBoundingClientRect()||target.getBoundingClientRect();const width=Math.min(230,innerWidth*.45),height=width*1.4;animateBookJourney(markup,{left:innerWidth/2-width/2,top:Math.max(90,innerHeight/2-height/2),width,height},to,false)}}
 
 function navigate(next){if(next==='search'){if(readingOpen||libraryPanel)closeLibraryLayer();searchOpen=true;render();document.querySelector('#global-query').focus();return}if(next==='history'){filter='recent';render();return}if(next==='folder'){folderFilter=folder;filter='all';render();return}if(['settings','states'].includes(next)){openPanel(next);return}if(['reader','dark','pdf','markdown'].includes(next)){if(next==='dark')paper='dark';openBook(next==='pdf'?4:next==='markdown'?5:1);return}closeLibraryLayer()}
 // Turn the jacket already on screen so the animation inherits its live pose.
@@ -2559,7 +2577,7 @@ function openBook(id,fromShelf=true) {
   const jacket=animate ? visibleBookJacket(book.id) : null;
   book.lastReadOrder=++readOrder;
   returnControl='book:'+book.id;
-  libraryScroll=window.scrollY;
+  libraryScroll=document.querySelector('.shelf-scroll')?.scrollTop||0;
   selectedBookId=activeBook=book.id;
   chapter=chapterMemory.get(book.id) || (book.progress>=60?3:book.progress>=30?2:1);
   route=book.type==='PDF'?'pdf':book.type==='MD'?'markdown':'reader';
@@ -2615,9 +2633,9 @@ function importModal() {
       const type = ['epub','pdf','md','markdown'].includes(ext) ? (ext === 'markdown' ? 'MD' : ext.toUpperCase()) : '';
       const title = file.name.replace(/\.[^.]+$/, '').trim() || file.name;
       const key = title.toLowerCase();
-      const exists = books.some(b=>!b.deleted && b.type===type && b.title.toLowerCase()===key);
+      const exists = books.some(b=>!b.deleted && b.type===type && (b.importPreview ? b.en : b.title).toLowerCase()===key);
       if (queue.some(f=>f.name===file.name)) continue;
-      queue.push({name:file.name,title,type,size:file.size,issue:!type || !file.name.includes('.')?'格式不支持':exists?'书库中已有':''});
+      queue.push({source:file,name:file.name,title,type,size:file.size,issue:!type || !file.name.includes('.')?'格式不支持':exists?'书库中已有':''});
     }
     // Two filename extensions can represent the same Markdown book.
     const seen = new Set();
@@ -2642,14 +2660,19 @@ function importModal() {
     stage([]);
     (review.querySelectorAll('button')[Math.min(index,queue.length-1)]||choose).focus({preventScroll:true});
   };
-  confirm.onclick = () => {
+  confirm.onclick = async () => {
+    confirm.disabled = true;
     const target = panel.querySelector('#import-folder').value;
     const ready = queue.filter(file=>!file.issue);
+    const additions = [];
     let id = Math.max(0,...books.map(b=>b.id));
     for (const file of ready) {
-      books.push({id:++id,title:file.title,en:file.title,author:'',type:file.type,folder:target,
+      const title=file.type==='MD' ? EditionMarkdown.title(await file.source.text()) || file.title : file.title;
+      additions.push({id:++id,title,en:file.title,author:'',type:file.type,folder:target,
         progress:0,chapter:'书目预览',style:'imported',pinned:false,size:Math.ceil(file.size/1024)+' KB',lastReadOrder:0,importPreview:true});
     }
+    if (!panel.isConnected) return;
+    books.push(...additions);
     closeModal();
     folderFilter=target; filter='all'; query=''; sort='added'; selected.clear();
     render();
@@ -2733,7 +2756,7 @@ Object.assign(actions,{
  'toggle-nav':()=>{if(drawerViewport.matches){mobileNav=!mobileNav}else{navCompact=!navCompact}render();document.querySelector(mobileNav?'.studio-nav button':'[data-action=toggle-nav]')?.focus()},
 
  'shelf-prev':()=>stepBook(-1),'shelf-next':()=>stepBook(1),'close-search':()=>{query='';render();document.querySelector('#global-query').focus({preventScroll:true})},'prototype-info':()=>info('交互设计预览','这是空间书墙的设计原型。书籍、进度与文件操作仅为示例，刷新后恢复。EPUB、PDF 和 Markdown 使用 HTML 排版样文，没有读取或写入设备文件。'),
- 'home':()=>{mobileNav=false;clearMotion();folderFilter='';filter='all';query='';searchOpen=false;batch=false;view='grid';selected.clear();render();window.scrollTo(0,0)},
+ 'home':()=>{mobileNav=false;clearMotion();folderFilter='';filter='all';query='';searchOpen=false;batch=false;view='grid';selected.clear();render();document.querySelector('.shelf-scroll')?.scrollTo(0,0)},
  'reset-filters':()=>{folderFilter='';filter='all';query='';render()},
  'recent-books':()=>{filter='recent';render()},
  'library-settings':()=>openPanel('settings'),'library-states':()=>openPanel('states'),
@@ -2866,8 +2889,8 @@ Object.assign(actions,{
 spreadViewport.addEventListener('change',()=>{if(readingOpen)render()});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(shellTheme==='system')render();else if(paper==='system' && readingOpen){document.querySelector('.reading-room').dataset.paper=resolvedPaper();syncBrowserChrome()}});
 function turnReadingPage(direction){
-  const pager=document.querySelector('edition-pages foliate-paginator');
-  if(pager){void (direction<0?pager.prev():pager.next());return}
+  const edition=document.querySelector('edition-pages');
+  if(edition){edition.turns.step(direction);return}
   const text=document.querySelector('.text-document');
   if(text && (route==='markdown' || text.dataset.layout==='double' && route!=='pdf')){
     const gap=parseFloat(getComputedStyle(text.firstElementChild).columnGap);

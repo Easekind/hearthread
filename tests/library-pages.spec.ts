@@ -48,9 +48,26 @@ test("wall scrolls in database pages and the table queries individual pages", as
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(rows).toHaveCount(5);
   await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+  const pendingQuery = page.waitForRequest("**/query_books");
+  let releaseQuery!: () => void;
+  const held = new Promise<void>((resolve) => {
+    releaseQuery = resolve;
+  });
+  await page.route("**/query_books", async (route) => {
+    await held;
+    await route.fallback();
+  });
   await page.locator("#global-query").fill("Notebook 01");
+  await pendingQuery;
+  try {
+    expect(await rows.count()).toBe(5);
+    await expect(page.locator(".library-pagination")).toContainText("3 / 3");
+    await expect(page.locator(".heading-name")).toContainText("53");
+  } finally {
+    releaseQuery();
+  }
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("Notebook 01");
+  await expect(rows).toContainText("Entry 0");
   await expect(page.locator(".library-pagination")).toHaveCount(0);
 });
 

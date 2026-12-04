@@ -86,7 +86,7 @@ for (const width of [320, 1024]) {
 
       const book = page
         .locator(".wall-select")
-        .filter({ hasText: filename.slice(0, -3) });
+        .filter({ hasText: "Field notes" });
       await book.dblclick();
       await showTools(page);
       const toc = page.getByRole("button", { name: "Contents", exact: true });

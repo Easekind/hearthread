@@ -53,6 +53,8 @@ export interface LibraryFiles {
   select(selection: Selection): Promise<BookRow[]>;
   query(query: BookQuery): Promise<BookPage>;
   coverBytes(id: string): Promise<Uint8Array<ArrayBuffer>>;
+  pdfCoverUrl(digest: string): Promise<string | null>;
+  savePdfCover(digest: string, pixels: ImageData): Promise<string>;
   snapshot(): Promise<ArrayBuffer>;
   inspectSnapshot(
     database: Uint8Array,
@@ -83,6 +85,24 @@ export const files: LibraryFiles = {
     return new Uint8Array(
       await invoke<ArrayBuffer | number[]>("cover_bytes", { id }),
     );
+  },
+  async pdfCoverUrl(digest) {
+    const path = await invoke<string | null>("pdf_cover_path", { digest });
+    return path ? convertFileSrc(path) : null;
+  },
+  async savePdfCover(digest, { data, width, height }) {
+    const path = await invoke<string>(
+      "cache_pdf_cover",
+      new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+      {
+        headers: {
+          "x-digest": digest,
+          "x-width": String(width),
+          "x-height": String(height),
+        },
+      },
+    );
+    return convertFileSrc(path);
   },
   snapshot: () => invoke("catalog_snapshot"),
   inspectSnapshot: (database) => invoke("inspect_snapshot", database),

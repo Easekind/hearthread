@@ -26,6 +26,15 @@ fn call(library: &store::Library, request: Value) -> Result<Value, String> {
         "query_books" => json!(library.query_books(
             serde_json::from_value(args["query"].clone()).map_err(|e| e.to_string())?
         )?),
+        "pdf_cover_path" => {
+            json!(library.pdf_cover_path(args["digest"].as_str().ok_or("missing digest")?)?)
+        }
+        "cache_pdf_cover" => json!(library.cache_pdf_cover(
+            args["digest"].as_str().ok_or("missing digest")?,
+            number("width")? as u32,
+            number("height")? as u32,
+            &input()?
+        )?),
         "cover_bytes" => json!(library.cover_bytes(args["id"].as_str().ok_or("missing id")?)?),
         "catalog_snapshot" => json!(library.snapshot()?),
         "inspect_snapshot" => json!(library.inspect_snapshot(&input()?)?),
@@ -56,7 +65,7 @@ fn call(library: &store::Library, request: Value) -> Result<Value, String> {
 
 fn main() {
     let root = std::env::args_os().nth(1).expect("test library directory");
-    let library = store::Library::open(Path::new(&root)).unwrap();
+    let library = store::Library::open(Path::new(&root), &Path::new(&root).join("cache")).unwrap();
     for line in io::stdin().lock().lines().map_while(Result::ok) {
         let result = serde_json::from_str(&line)
             .map_err(|e| e.to_string())

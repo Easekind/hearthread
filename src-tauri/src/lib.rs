@@ -28,6 +28,42 @@ async fn cover_bytes(library: State<'_, Library>, id: String) -> Result<Response
     library.cover_bytes(&id).map(Response::new)
 }
 #[tauri::command]
+async fn pdf_cover_path(
+    library: State<'_, Library>,
+    digest: String,
+) -> Result<Option<std::path::PathBuf>, String> {
+    library.pdf_cover_path(&digest)
+}
+#[tauri::command]
+async fn cache_pdf_cover(
+    library: State<'_, Library>,
+    request: Request<'_>,
+) -> Result<std::path::PathBuf, String> {
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .ok_or("Invalid PDF cover header")
+    };
+    let digest = header("x-digest")?;
+    let width = header("x-width")?
+        .parse()
+        .map_err(|_| "Invalid PDF cover width")?;
+    let height = header("x-height")?
+        .parse()
+        .map_err(|_| "Invalid PDF cover height")?;
+    match request.body() {
+        InvokeBody::Raw(bytes) => library.cache_pdf_cover(digest, width, height, bytes),
+        InvokeBody::Json(value) => library.cache_pdf_cover(
+            digest,
+            width,
+            height,
+            &serde_json::from_value::<Vec<u8>>(value.clone()).map_err(|e| e.to_string())?,
+        ),
+    }
+}
+#[tauri::command]
 async fn catalog_snapshot(library: State<'_, Library>) -> Result<Response, String> {
     library.snapshot().map(Response::new)
 }
@@ -109,7 +145,8 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let root = app.path().app_data_dir()?.join("library");
-            app.manage(Library::open(&root).map_err(std::io::Error::other)?);
+            let cache = app.path().app_cache_dir()?;
+            app.manage(Library::open(&root, &cache).map_err(std::io::Error::other)?);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -117,6 +154,8 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             query_books,
             select_books,
             cover_bytes,
+            pdf_cover_path,
+            cache_pdf_cover,
             catalog_snapshot,
             inspect_snapshot,
             commit,

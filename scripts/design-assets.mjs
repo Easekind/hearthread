@@ -61,11 +61,18 @@ const chapters = evaluate("chapterNames"),
 // The HTML design can be opened directly from disk, including its paginated preview.
 execFileSync("bun", [
   "build",
-  "public/foliate/paginator.js",
+  "scripts/design-paginator.ts",
   "--format=iife",
   "--minify",
   "--banner=/* Foliate paginator · MIT · see ../../../public/foliate/LICENSE */",
   "--outfile=docs/design/v0.1/publication-paginator.js",
+]);
+execFileSync("bun", [
+  "build",
+  "scripts/design-markdown.ts",
+  "--format=iife",
+  "--minify",
+  "--outfile=docs/design/v0.1/markdown-edition.js",
 ]);
 for (const book of books.filter((book) => book.type === "EPUB")) {
   const name = "public/samples/" + book.style;

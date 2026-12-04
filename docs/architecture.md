@@ -21,13 +21,15 @@ Bun 和 Cargo 分别通过 `bun.lock` 和 `Cargo.lock` 锁定依赖版本。Bun 
 
 EPUB 目录使用书内导航条目和目标地址，包括指向同一文件内不同小节的锚点。没有目录的书按书脊顺序导航。EPUB 与 Markdown 的阅读记录同时保存正文位置和目录序号，供同一屏含有多个标题时恢复选中项。双页跨章时，从两个可见页面中定位所选目录锚点并保存它的 CFI。
 
-PDF 使用 PDF.js 6.5.438 的 legacy 主模块和 Worker。每个原页提供自己的页面尺寸、画布、文字层和按缩放比例重绘的回调，由固定版式 EPUB 使用的布局引擎负责摆页、缩放与翻页。PDF 始终按整页缩放。纸面使用阅读主题的底色，浅色主题将原页与纸色正片叠底，墨夜将反相后的原页与纸色滤色。主题切换保留现有画布和文字层。双屏从第 1、2 页开始配对，目录、搜索和续读保留原始页码。画布在 PDF.js 注册嵌入字体的主文档完成绘制后移入页内，文字层与画布使用相同缩放比例。翻页隐藏原页或页面尺寸变化时取消该帧的旧绘制，关书时释放解析任务。固定版式重新配对跨页时同时保留页组及所选的左页或右页，内置脚本在刷新引擎时应用这项修正。[固定版式页面回调](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/fixed-layout.js#L788-L815) · [PDF.js 页面绘制](https://mozilla.github.io/pdf.js/examples/)
+PDF 使用 PDF.js 6.5.438 的 legacy 主模块和 Worker。每个原页提供自己的页面尺寸、画布、文字层和按缩放比例重绘的回调，由固定版式 EPUB 使用的布局引擎负责摆页、缩放与翻页。PDF 始终按整页缩放。纸面使用阅读主题的底色，浅色主题将原页与纸色正片叠底，墨夜将反相后的原页与纸色滤色。主题切换保留现有画布和文字层。双屏从第 1、2 页开始配对，目录、搜索和续读保留原始页码。画布在 PDF.js 注册嵌入字体的主文档完成绘制后移入页内，文字层与画布使用相同缩放比例。相邻页可在原页可见时完成预绘。画布和文字层就绪后才开始切换，两页跨页一起提交。缩放改变、页框释放或关书会取消对应任务。固定版式重新配对跨页时同时保留页组及所选的左页或右页，内置脚本在刷新引擎时应用这项修正。[固定版式页面回调](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/fixed-layout.js#L788-L815) · [PDF.js 页面绘制](https://mozilla.github.io/pdf.js/examples/)
 
 Markdown 用 react-markdown 10.1.0 和 remark-gfm 4.0.1 将原文转成内存中的被动 XHTML 章节，目录指向一至六级标题。显示、搜索和书内链接使用同一份内容。单屏、双屏、正文字体、行距与翻页复用流式 EPUB 分页器，长文使用引擎的章节切分。续读用首个可见字符在全文中的相对位置，并记录同屏选中的目录项。内置书和导入书均通过同一阅读器打开原件。流式分页容器按两个 CSS 像素的倍数对齐，单页和双页的列宽都落在整数像素上，跨章翻页保持相同的正文起点。交互稿复用同版本的分页器。[章节分页](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/paginator.js) · [阅读视图的版式选择](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/view.js#L265-L273)
 
 书内搜索复用 foliate-js 的文字匹配器。EPUB 与 Markdown 由命中范围取得章节和 CFI，PDF 从每页的文字项取得起止偏移，定位时映射到 PDF.js 绘制的文字层。PDF 优先使用书签章节，缺少书签时使用原页码。面板按章节汇总当前显示的结果，最多列出 150 处。选中的范围通过所在页面的 CSS Custom Highlight 绘制，重排或重绘后重新定位。[文字匹配实现](../public/foliate/search.js) · [引擎版本](../public/foliate/REVISION)
 
-正文和页边共用滚轮手势状态。wheel-gestures 2.3.0 读取浏览器的惯性标记，在缺少标记时按采样速度估算手势边界。轻滚即可翻一屏，持续滚动时固定主轴，惯性尾段不再翻页。触屏按单指按下与松开的位置判断方向，超过点击抖动范围即可横滑、竖滑或斜滑翻页。各格式共用翻页队列，独立手势依次执行。[滚轮手势识别实现](https://github.com/xiel/wheel-gestures/blob/v2.3.0/src/wheel-gestures/wheel-gestures.ts)
+正文和页边共用滚轮手势状态。wheel-gestures 2.3.0 读取浏览器的惯性标记，在缺少标记时按采样速度估算手势边界。轻滚即可翻一屏，持续滚动时固定主轴，惯性尾段不再翻页。触屏按单指的屏幕坐标计算位移，超过点击抖动范围即可横滑、竖滑或斜滑翻页，拖回起点可取消。独立输入保留顺序，同向连翻可提前结束前一段动画，反向输入可直接退回原页。[滚轮手势识别实现](https://github.com/xiel/wheel-gestures/blob/v2.3.0/src/wheel-gestures/wheel-gestures.ts)
+
+PDF 和固定版式 EPUB 复用引擎的页面预绘与平移。流式 EPUB 和 Markdown 在已排好的分栏内移动可视位置，翻过书写方向边界时，用独立网格排好目标章节，旧章节的 iframe 在原网格内保持可见。横排与竖排交界处在松手或按键确认后同帧交接，从而保留两种书写方向各自的正文起点。拖动仅预览；翻页落定后更新页码、目录及续读位置。键盘和滚轮的完整平移为 160 毫秒，松手按剩余距离收尾，系统减少动态效果时直接切换。独立交互稿与应用共用翻页和触摸处理。引擎修订由 `public/foliate/REVISION` 记录。[相邻页预绘与提交](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/fixed-layout.js#L1751-L1804) · [PDF.js 页面绘制](https://mozilla.github.io/pdf.js/examples/)
 
 ## 界面语言
 
@@ -51,9 +53,13 @@ library/
 
 EPUB 导入复用阅读引擎已解析的清单和 ZIP 中央目录。读取封面条目的本地头后，把数据偏移、压缩长度、原始长度、压缩方式和 MIME 类型记入书目。书架请求封面时，Rust 打开原件、定位到该范围，直接读取存储条目或使用 flate2 解压 DEFLATE 条目。解压输入和输出均限制为 32 MiB，前端释放生成的 Blob URL。支持 JPEG、PNG、WebP 和 GIF，缺少可用图片时显示排版封面。此方案以原件为唯一图片来源，省去每次导入和备份的图片副本。[EPUB 资源解析](../public/foliate/epub.js) · [zip.js 条目读取实现](https://github.com/gildas-lormeau/zip.js/blob/master/lib/core/zip-reader.js) · [封面读取实测](verification/README.md#2026-年-12-月-4-日--epub-封面读取耗时)
 
+导入 Markdown 时用与阅读器相同的 remark-parse 11.0.0 和 remark-gfm 4.0.1 解析文档。首个顶层节点为一级标题时，mdast-util-to-string 4.0.0 提取可见文字作为书名。其他文档按去掉扩展名的文件名命名。书墙和列表共用文字封面，统一使用纯白底色（#FFFFFF）和墨色标题，标题按封面宽度排版，最多三行。封面直接从书目绘制，备份和续读沿用原件。[Markdown 解析器](https://github.com/remarkjs/remark/blob/de740c7d52c0278bbc36d8eac218ab74995c6420/packages/remark-parse/lib/index.js) · [标题文本提取](https://github.com/syntax-tree/mdast-util-to-string/blob/ac06283ba35bb8b6a0065343a4038e5fe91e3c87/lib/index.js)
+
+导入 PDF 时复用 PDF.js 6.5.438 的同一个文档读取署名并绘制首页。缩略图沿用页面旋转和比例，宽度最多 320 像素，高度最多 640 像素。Rust 使用纯 Rust 的 image-webp 0.2.5 将像素编码为 WebP，写入系统应用缓存目录的 `covers/<原件 SHA-256>.webp`。临时文件在同目录原子替换，已有缓存可直接通过原生资源协议加载。缓存缺失或图片无法解码时，书库按需从原件重建，同一原件的并发请求共用一次绘制。原件彻底删除时清理对应缩略图。备份只携带原件和书目，恢复后重新生成封面。无法读取的 PDF 仍显示排版封面。[PDF.js 缩略图实现](https://github.com/mozilla/pdf.js/blob/v6.5.438/web/pdf_thumbnail_view.js) · [WebP 编码器实现](https://github.com/image-rs/image-webp/blob/a82237884975794e69cdeee16226ab0c7be20c6c/src/encoder.rs)
+
 桌面设置从原生适配器读取当前书库路径，通过 Tauri Opener 打开该目录。主窗口的打开路径权限仅覆盖 `$APPDATA/library`。移动端显示应用私有目录。
 
-1. 导入先识别类型。EPUB 读取元数据和封面定位，原生适配器以 2 MiB 分块发送文件。Rust 校验偏移、累计长度和摘要，并在同一文件系统内发布临时文件。
+1. 导入先识别类型。EPUB 读取元数据和封面定位。PDF 使用 PDF.js 6.5.438 的 `getMetadata()` 按原顺序读取 XMP 的 `dc:creator`，没有有效署名时读取文档属性 `Author`。作者缺失或元数据无法读取时，书目作者留空。原生适配器以 2 MiB 分块发送文件。Rust 校验偏移、累计长度和摘要，并在同一文件系统内发布临时文件。[PDF.js 元数据示例](https://github.com/mozilla/pdf.js/blob/master/examples/node/getinfo.mjs)
 2. 所有原件就绪后，书目变更在单个事务中提交。相同内容共享文件。中断发生在索引提交前时，已发布的对象可能暂时没有引用，已提交的书目仍然有效。
 3. `reading_state` 记录每本书的续读位置。EPUB 使用 CFI，PDF 使用页码，Markdown 使用相对正文位置。应用合并密集定位事件，退出阅读时等待最终记录提交。
 4. 每次提交携带上次读取的版本。SQLite 通过条件更新检测过期写入，并回滚整批变更。删除书籍时先记录 8 秒撤销截止时间。到期后，原生存储在写事务内删除书目和阅读位置，检查其原件是否还被其他书籍或自定义字体引用，再清除无引用的文件并提交。若清理中断，待删除记录随事务回滚，应用重试时跳过已移除的文件。重新打开书库会继续处理到期记录。恢复先验证数据库及其引用对象，再把书目、进度和设置合并提交。

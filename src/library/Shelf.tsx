@@ -3,7 +3,7 @@ import { CollectionPicker } from "./CollectionPicker";
 import { chapterLabel, readingPercent } from "./labels";
 import { useShelfPage, pageSize } from "./useShelfPage";
 import { files } from "../storage/files";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Book, Catalog } from "../model";
 import { Cover, Icon, Menu, Select, Tool } from "../ui/controls";
 import { patchPrefs } from "../storage/catalog";
@@ -42,13 +42,17 @@ export function Shelf({
     title: t("sort.title"),
   };
   const list = prefs.view === "list" || batch;
-  const { items, total, page, setPage, marker, error, loading, reload } =
-    useShelfPage(
-      { folder, search: query, sort: prefs.sort, locale: prefs.locale },
-      list,
-      data.revision,
-      enabled,
-    );
+  const { result, setPage, marker, error, loading, reload } = useShelfPage(
+    { folder, search: query, sort: prefs.sort, locale: prefs.locale },
+    list,
+    data.revision,
+    enabled,
+  );
+  const { books: items = [], total = 0, page = 0 } = result ?? {};
+  const scrollArea = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    scrollArea.current?.scrollTo(0, 0);
+  }, [result?.search, result?.folder, result?.list, result?.sort, page]);
   const selectionKey = JSON.stringify([query, folder, batch, list]);
   const [previousSelection, setPreviousSelection] = useState(selectionKey);
   if (previousSelection !== selectionKey) {
@@ -210,7 +214,7 @@ export function Shelf({
         <section className="selection-bar" aria-label={t("library.batch")}>
           <div className="selection-state">
             <button
-              disabled={!items.length}
+              disabled={loading || !items.length}
               onClick={() =>
                 check((prior) =>
                   pageSelected
@@ -250,39 +254,49 @@ export function Shelf({
           </button>
         </section>
       )}
-      {error ? (
-        <div role="alert">
-          {error}{" "}
-          <button className="button" onClick={reload}>
-            {t("action.retry")}
-          </button>
-        </div>
-      ) : loading && !items.length ? null : !items.length ? (
-        <section className="empty library-empty">
-          <span className="empty-symbol">
-            <Icon name={query ? "search" : folder ? "folder" : "library"} />
-          </span>
-          <h2
-            className={folder ? "collection-empty-title" : undefined}
-            title={folder || undefined}
-          >
-            {query
-              ? t("library.noResults")
-              : folder
-                ? t("collection.empty", { name: folder })
-                : t("library.empty")}
-          </h2>
-          <p>{query ? t("library.trySearch") : t("library.importHint")}</p>
-          <button
-            className="button"
-            onClick={() => (query ? clear() : action("import"))}
-          >
-            {query ? t("search.clear") : t("library.import")}
-          </button>
-        </section>
-      ) : list ? (
-        <>
-          <table className="list-view">
+      <div className="shelf-scroll" ref={scrollArea}>
+        {error ? (
+          <div role="alert">
+            {error}{" "}
+            <button className="button" onClick={reload}>
+              {t("action.retry")}
+            </button>
+          </div>
+        ) : !result ? null : !items.length ? (
+          <section className="empty library-empty">
+            <span className="empty-symbol">
+              <Icon
+                name={
+                  result.search
+                    ? "search"
+                    : result.folder
+                      ? "folder"
+                      : "library"
+                }
+              />
+            </span>
+            <h2
+              className={result.folder ? "collection-empty-title" : undefined}
+              title={result.folder || undefined}
+            >
+              {result.search
+                ? t("library.noResults")
+                : result.folder
+                  ? t("collection.empty", { name: result.folder })
+                  : t("library.empty")}
+            </h2>
+            <p>
+              {result.search ? t("library.trySearch") : t("library.importHint")}
+            </p>
+            <button
+              className="button"
+              onClick={() => (result.search ? clear() : action("import"))}
+            >
+              {result.search ? t("search.clear") : t("library.import")}
+            </button>
+          </section>
+        ) : result.list ? (
+          <table className="list-view" inert={batch && loading}>
             <thead>
               <tr>
                 {[
@@ -346,33 +360,7 @@ export function Shelf({
               ))}
             </tbody>
           </table>
-          {total > pageSize && (
-            <nav
-              className="library-pagination"
-              aria-label={t("library.pagination")}
-            >
-              <button
-                className="tool-trigger"
-                disabled={loading || page === 0}
-                onClick={() => setPage(page - 1)}
-              >
-                {t("library.previousPage")}
-              </button>
-              <span aria-live="polite">
-                {`${page + 1} / ${Math.ceil(total / pageSize)}`}
-              </span>
-              <button
-                className="tool-trigger"
-                disabled={loading || (page + 1) * pageSize >= total}
-                onClick={() => setPage(page + 1)}
-              >
-                {t("library.nextPage")}
-              </button>
-            </nav>
-          )}
-        </>
-      ) : (
-        <>
+        ) : (
           <section className="book-wall" aria-label={t("library.wall")}>
             {items.map((b) => (
               <article
@@ -434,46 +422,72 @@ export function Shelf({
               </article>
             ))}
           </section>
-          <footer className="reading-dock" aria-label={t("library.current")}>
-            <div className="dock-book">
-              <div className="mini-cover dock-cover">
-                <Cover book={current} />
-              </div>
-              <div>
-                <strong title={current.title}>{current.title}</strong>
-                <span>
-                  {percent
-                    ? t("book.percent", { percent })
-                    : t("book.notStarted")}
-                  <span className="dock-chapter" title={chapter || undefined}>
-                    {chapter && " / " + chapter}
-                  </span>
-                </span>
-              </div>
-            </div>
-            <div className="dock-controls">
-              <Tool
-                label={t("book.previous")}
-                symbol="previous"
-                onClick={() => step(-1)}
-              />
-              <Tool
-                label={t("book.next")}
-                symbol="next"
-                onClick={() => step(1)}
-              />
-              <button
-                className="button primary read-button"
-                onClick={() => open(current)}
-              >
-                {percent ? t("book.resume") : t("book.start")}
-                <Icon name="arrow" />
-              </button>
-            </div>
-          </footer>
-        </>
+        )}
+        {!list && <div ref={marker} aria-hidden="true" />}
+      </div>
+      {!error && result?.list && total > pageSize && (
+        <nav
+          className="library-pagination"
+          aria-label={t("library.pagination")}
+        >
+          <button
+            className="tool-trigger"
+            disabled={loading || page === 0}
+            onClick={() => setPage(page - 1)}
+          >
+            {t("library.previousPage")}
+          </button>
+          <span aria-live="polite">
+            {`${page + 1} / ${Math.ceil(total / pageSize)}`}
+          </span>
+          <button
+            className="tool-trigger"
+            disabled={loading || (page + 1) * pageSize >= total}
+            onClick={() => setPage(page + 1)}
+          >
+            {t("library.nextPage")}
+          </button>
+        </nav>
       )}
-      {!list && <div ref={marker} aria-hidden="true" />}
+      {!error && result && !result.list && current && (
+        <footer className="reading-dock" aria-label={t("library.current")}>
+          <div className="dock-book">
+            <div className="mini-cover dock-cover">
+              <Cover book={current} />
+            </div>
+            <div>
+              <strong title={current.title}>{current.title}</strong>
+              <span>
+                {percent
+                  ? t("book.percent", { percent })
+                  : t("book.notStarted")}
+                <span className="dock-chapter" title={chapter || undefined}>
+                  {chapter && " / " + chapter}
+                </span>
+              </span>
+            </div>
+          </div>
+          <div className="dock-controls">
+            <Tool
+              label={t("book.previous")}
+              symbol="previous"
+              onClick={() => step(-1)}
+            />
+            <Tool
+              label={t("book.next")}
+              symbol="next"
+              onClick={() => step(1)}
+            />
+            <button
+              className="button primary read-button"
+              onClick={() => open(current)}
+            >
+              {percent ? t("book.resume") : t("book.start")}
+              <Icon name="arrow" />
+            </button>
+          </div>
+        </footer>
+      )}
     </>
   );
 }

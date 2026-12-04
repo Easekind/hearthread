@@ -48,6 +48,7 @@ for (const format of ["EPUB", "PDF"] as const) {
       await page.getByRole("button", { name: "下一页" }).click();
       await expect(page.locator(".page-position")).toContainText("第 11–12 页");
       await page.getByRole("button", { name: "上一页" }).click();
+      await expect(page.locator(".page-position")).toContainText("第 9–10 页");
     } else {
       await expect(page.locator("foliate-view iframe").first()).toBeVisible({
         timeout: 30000,

@@ -18,6 +18,7 @@ use tempfile::NamedTempFile;
 
 pub struct Library {
     pub root: PathBuf,
+    covers: PathBuf,
     db: Mutex<Connection>,
     uploads: Mutex<HashMap<u32, Upload>>,
     next_upload: AtomicU32,
@@ -77,7 +78,7 @@ fn remove_deleted_records(tx: &Transaction<'_>, deadline: i64) -> Result<HashSet
 }
 
 impl Library {
-    pub fn open(root: &Path) -> Result<Self> {
+    pub fn open(root: &Path, cache: &Path) -> Result<Self> {
         fs::create_dir_all(root.join("objects")).map_err(err)?;
         let db = Connection::open(root.join("library.sqlite3")).map_err(err)?;
         let version: i64 = db
@@ -105,6 +106,7 @@ impl Library {
             .map_err(err)?;
         Ok(Self {
             root: root.into(),
+            covers: cache.join("covers"),
             db: Mutex::new(db),
             uploads: Mutex::default(),
             next_upload: AtomicU32::default(),
@@ -156,6 +158,7 @@ impl Library {
         }
         for digest in objects {
             let path = self.object_path(&digest)?;
+            let _ = fs::remove_file(self.covers.join(format!("{digest}.webp")));
             match fs::remove_file(path) {
                 Ok(()) => (),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
@@ -165,6 +168,39 @@ impl Library {
         // Until commit the expired records remain a durable list of files to retry.
         tx.commit().map_err(err)
     }
+    pub fn pdf_cover_path(&self, digest: &str) -> Result<Option<PathBuf>> {
+        self.object_path(digest)?;
+        let path = self.covers.join(format!("{digest}.webp"));
+        Ok(path.is_file().then_some(path))
+    }
+
+    pub fn cache_pdf_cover(
+        &self,
+        digest: &str,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<PathBuf> {
+        self.object(digest)?;
+        if !(1..=320).contains(&width)
+            || !(1..=640).contains(&height)
+            || rgba.len() != (width * height * 4) as usize
+        {
+            return Err("Invalid PDF cover dimensions".into());
+        }
+        fs::create_dir_all(&self.covers).map_err(err)?;
+        let mut file = NamedTempFile::new_in(&self.covers).map_err(err)?;
+        image_webp::WebPEncoder::new(file.as_file_mut())
+            .encode(rgba, width, height, image_webp::ColorType::Rgba8)
+            .map_err(err)?;
+        let path = self.covers.join(format!("{digest}.webp"));
+        // Serialize publication with original-file removal after a deletion expires.
+        let _db = self.db.lock().map_err(err)?;
+        self.object(digest)?;
+        file.persist(&path).map_err(err)?;
+        Ok(path)
+    }
+
     pub fn cover_bytes(&self, id: &str) -> Result<Vec<u8>> {
         let db = self.db.lock().map_err(err)?;
         let (digest, cover): (String, String) = db

@@ -2,13 +2,17 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 let html = read("../v0.8/index.html").replace(
   "<style>",
-  '<script src="publication-paginator.js"></script>\n<style>',
+  '<script src="publication-paginator.js"></script>\n<script src="markdown-edition.js"></script>\n<style>',
 );
 function replace(original, replacement) {
   if (!html.includes(original))
     throw Error("Missing prototype source: " + original);
   html = html.replace(original, () => replacement);
 }
+replace(
+  "function cover(b){",
+  'function cover(b){\n if (b.type===\'MD\' && b.style===\'imported\') return `<div class="book-cover markdown-cover" aria-hidden="true"><div class="markdown-jacket"><span class="markdown-jacket-title" dir="auto">${esc(b.title)}</span></div><span class="jacket-binding"></span></div>`;',
+);
 replace(
   "<title>hearthread v0.8 / Modern Library</title>",
   "<title>hearthread · 书库 v0.1</title>",

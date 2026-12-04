@@ -17,10 +17,10 @@ test("export library and restore into a fresh local store", async ({
   });
   await page.getByRole("button", { name: "导入 1 本" }).click();
   await expect(
-    page.getByRole("button", { name: "选择 备份样本", exact: true }),
+    page.getByRole("button", { name: "选择 已恢复", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "选择 备份样本", exact: true })
+    .getByRole("button", { name: "选择 已恢复", exact: true })
     .dblclick();
   await markdown(page).locator("h1").click();
   await page.getByRole("button", { name: "阅读排版", exact: true }).click();
@@ -127,7 +127,7 @@ test("export library and restore into a fresh local store", async ({
     ).toHaveAttribute("aria-pressed", "true");
     await fresh.getByRole("button", { name: "关闭面板" }).click();
     await fresh
-      .getByRole("button", { name: "选择 备份样本", exact: true })
+      .getByRole("button", { name: "选择 已恢复", exact: true })
       .dblclick();
     await expect(markdown(fresh).locator("h1")).toHaveText("已恢复");
     await expect.poll(() => columnCount(fresh)).toBe(2);

@@ -44,7 +44,7 @@ for (const width of [1440, 390]) {
         .click();
       await expect(page.locator(".heading-name")).toContainText("1 book");
       await page
-        .getByRole("button", { name: "Select 我的 notes", exact: true })
+        .getByRole("button", { name: "Select 原文 stays", exact: true })
         .dblclick();
       const reader = page.locator(".reading-layer");
       await expect(markdown(page).locator("h1")).toHaveText("原文 stays");
@@ -102,7 +102,7 @@ for (const width of [1440, 390]) {
       await expect(page).toHaveTitle("hearthread · 书库");
       await page.getByRole("button", { name: "关闭面板" }).click();
       await page
-        .getByRole("button", { name: "选择 我的 notes", exact: true })
+        .getByRole("button", { name: "选择 原文 stays", exact: true })
         .dblclick();
       await expect(markdown(page).locator("h1")).toHaveText("原文 stays");
       await expect.poll(() => readingPage(page)).toBeGreaterThan(0);

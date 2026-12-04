@@ -3,6 +3,7 @@
   "ignorePatterns": [
     "public/foliate/",
     "docs/design/v0.1/publication-paginator.js",
+    "docs/design/v0.1/markdown-edition.js",
     "src-tauri/gen/",
     "docs/design/v0.1/index.html"
   ],

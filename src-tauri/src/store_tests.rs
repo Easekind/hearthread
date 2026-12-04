@@ -22,7 +22,7 @@ fn put(lib: &Library, bytes: &[u8]) -> String {
 #[test]
 fn revisions_are_independent_and_conflicts_roll_back_the_batch() {
     let dir = tempfile::tempdir().unwrap();
-    let lib = Library::open(dir.path()).unwrap();
+    let lib = Library::open(dir.path(), &dir.path().join("cache")).unwrap();
     let id = lib.begin(8).unwrap();
     lib.append(id, 0, b"# A ").unwrap();
     assert!(lib.append(id, 0, b"x").is_err());
@@ -62,7 +62,7 @@ fn revisions_are_independent_and_conflicts_roll_back_the_batch() {
     assert_eq!(saved.books[0].book_version, 2);
     assert!(lib.inspect_snapshot(b"invalid").is_err());
     drop(lib);
-    let reopened = Library::open(dir.path()).unwrap();
+    let reopened = Library::open(dir.path(), &dir.path().join("cache")).unwrap();
     let rows = reopened
         .select_books(Selection::Ids(vec!["a".into(), "b".into()]))
         .unwrap();
@@ -76,7 +76,7 @@ fn revisions_are_independent_and_conflicts_roll_back_the_batch() {
 #[test]
 fn purge_cascades_preserves_font_and_recovers_after_interruption() {
     let dir = tempfile::tempdir().unwrap();
-    let lib = Library::open(dir.path()).unwrap();
+    let lib = Library::open(dir.path(), &dir.path().join("cache")).unwrap();
     let font = put(&lib, b"shared font");
     let key = "a".repeat(64);
     let invalid = lib.object_path(&key).unwrap();
@@ -99,7 +99,7 @@ fn purge_cascades_preserves_font_and_recovers_after_interruption() {
     fs::remove_dir(&invalid).unwrap();
     lib.purge_deleted(10).unwrap();
     drop(lib);
-    let lib = Library::open(dir.path()).unwrap();
+    let lib = Library::open(dir.path(), &dir.path().join("cache")).unwrap();
     assert_eq!(lib.overview().unwrap().next_deletion, Some(20));
     lib.purge_deleted(20).unwrap();
     assert!(lib.object(&font).is_ok());
@@ -116,7 +116,7 @@ fn purge_cascades_preserves_font_and_recovers_after_interruption() {
 #[test]
 fn page_queries_match_normalized_text_and_keep_ties_stable() {
     let dir = tempfile::tempdir().unwrap();
-    let lib = Library::open(dir.path()).unwrap();
+    let lib = Library::open(dir.path(), &dir.path().join("cache")).unwrap();
     let mut books = Vec::new();
     for id in ["c", "a", "b", "d"] {
         let mut b = book(id);
@@ -147,4 +147,27 @@ fn page_queries_match_normalized_text_and_keep_ties_stable() {
     ));
     assert!(result.is_err());
     assert_eq!(lib.overview().unwrap().config.folders, ["Essays"]);
+}
+
+#[test]
+fn pdf_cover_is_disposable_and_expires_with_its_original() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path(), &dir.path().join("cache")).unwrap();
+    let digest = put(&lib, b"%PDF-fixture");
+    assert!(lib.pdf_cover_path(&digest).unwrap().is_none());
+    assert!(lib.pdf_cover_path("../escape").is_err());
+    assert!(lib.cache_pdf_cover(&digest, 999, 1, &[]).is_err());
+    assert!(lib.cache_pdf_cover(&digest, 1, 1, &[0]).is_err());
+    let cover = lib.cache_pdf_cover(&digest, 1, 1, &[255; 4]).unwrap();
+    assert_eq!(&fs::read(&cover).unwrap()[8..12], b"WEBP");
+    let mut original = book("test");
+    original["object"] = json!(digest);
+    original["deleteAfter"] = json!(10);
+    lib.commit(batch(json!({"books":[insert(original)]})))
+        .unwrap();
+    lib.purge_deleted(9).unwrap();
+    assert!(cover.exists());
+    lib.purge_deleted(10).unwrap();
+    assert!(!cover.exists());
+    assert!(lib.cache_pdf_cover(&digest, 1, 1, &[255; 4]).is_err());
 }

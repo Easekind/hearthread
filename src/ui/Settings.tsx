@@ -127,6 +127,7 @@ export function Settings({
         "/licenses/shadcn-ui.txt",
         "/design/licenses.txt",
         "/licenses/runtime.txt",
+        "/licenses/pdf-cover.txt",
       ].map(async (path) => {
         const response = await fetch(path);
         if (!response.ok) throw Error(`${response.status} ${path}`);

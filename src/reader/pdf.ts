@@ -13,11 +13,79 @@ import { loadSearch, searchLimit } from "./search";
 
 GlobalWorkerOptions.workerSrc = worker;
 
-function pageFrame(
-  page: PDFPageProxy,
-  signal: AbortSignal,
-  fail: (error: unknown) => void,
-) {
+function loadPdf(source: string | Uint8Array) {
+  const resource = (folder: string) =>
+    new URL("/pdf-resources/" + folder + "/", location.href).href;
+  return getDocument({
+    ...(typeof source === "string" ? { url: source } : { data: source }),
+    useWorkerFetch: false,
+    canvasMaxAreaInBytes: 48_000_000,
+    cMapUrl: resource("cmaps"),
+    cMapPacked: true,
+    standardFontDataUrl: resource("standard_fonts"),
+    wasmUrl: resource("wasm"),
+    iccUrl: resource("iccs"),
+    useSystemFonts: true,
+  });
+}
+
+async function pdfAuthors(pdf: PDFDocumentProxy): Promise<string[]> {
+  const { info, metadata } = await pdf.getMetadata();
+  const creators: unknown = metadata?.get("dc:creator");
+  if (Array.isArray(creators)) {
+    const names = creators
+      .filter((name): name is string => typeof name === "string")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    if (names.length) return names;
+  }
+  const author = "Author" in info && info.Author;
+  return typeof author === "string" && author.trim() ? [author.trim()] : [];
+}
+
+async function firstPagePixels(pdf: PDFDocumentProxy) {
+  const page = await pdf.getPage(1);
+  const size = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({
+    scale: Math.min(320 / size.width, 640 / size.height),
+  });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
+  try {
+    await page.render({ canvas, viewport, background: "#fff" }).promise;
+    return canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+
+export async function pdfImportInfo(file: File, needsCover: boolean) {
+  const task = loadPdf(new Uint8Array(await file.arrayBuffer()));
+  try {
+    const pdf = await task.promise;
+    const authors = await pdfAuthors(pdf).catch(() => []);
+    const cover = needsCover
+      ? await firstPagePixels(pdf).catch(() => null)
+      : null;
+    return { authors, cover };
+  } finally {
+    await task.destroy();
+  }
+}
+
+export async function pdfCoverPixels(url: string) {
+  const task = loadPdf(url);
+  try {
+    return await firstPagePixels(await task.promise);
+  } finally {
+    await task.destroy();
+  }
+}
+
+function pageFrame(page: PDFPageProxy, signal: AbortSignal) {
   const { width, height } = page.getViewport({ scale: 1 });
   const data = `<!doctype html><meta name="viewport" content="width=${width},height=${height}"><style>${pageStyle}</style><canvas aria-label="${t("reader.page", { number: page.pageNumber })}"></canvas><div class="textLayer"></div>`;
   // The fixed-layout renderer can display a cached and a fresh frame for the
@@ -70,17 +138,8 @@ function pageFrame(
         render.cancel();
         layer.cancel();
       };
-      // A page can stay cached after a turn. Stop drawing as soon as its
-      // frame is hidden; revisiting it will request a fresh bitmap.
-      const slot = doc.defaultView?.frameElement?.parentElement;
-      const visibility = new MutationObserver(() => {
-        if (slot?.style.visibility === "hidden") cancel();
-      });
-      if (slot)
-        visibility.observe(slot, {
-          attributes: true,
-          attributeFilter: ["style"],
-        });
+      // A hidden neighbor may be the incoming page. Its bitmap belongs to
+      // the frame until its scale changes, it is evicted, or the book closes.
       signal.addEventListener("abort", cancel, { once: true });
       doc.defaultView?.addEventListener("pagehide", cancel, { once: true });
       const done = Promise.all([render.promise, layer.render()])
@@ -94,10 +153,12 @@ function pageFrame(
           }
         })
         .catch((error) => {
-          if (!cancelled) fail(error);
+          if (!cancelled) {
+            frames.delete(doc);
+            throw error;
+          }
         })
         .finally(() => {
-          visibility.disconnect();
           signal.removeEventListener("abort", cancel);
           doc.defaultView?.removeEventListener("pagehide", cancel);
         });
@@ -159,25 +220,9 @@ async function outlineChapters(pdf: PDFDocumentProxy) {
   return chapters.sort((a, b) => a.page - b.page);
 }
 
-export async function openPdf(
-  url: string,
-  signal: AbortSignal,
-  fail: (error: unknown) => void,
-) {
+export async function openPdf(url: string, signal: AbortSignal) {
   signal.throwIfAborted();
-  const resource = (folder: string) =>
-    new URL("/pdf-resources/" + folder + "/", location.href).href;
-  const task = getDocument({
-    url,
-    useWorkerFetch: false,
-    canvasMaxAreaInBytes: 48_000_000,
-    cMapUrl: resource("cmaps"),
-    cMapPacked: true,
-    standardFontDataUrl: resource("standard_fonts"),
-    wasmUrl: resource("wasm"),
-    iccUrl: resource("iccs"),
-    useSystemFonts: true,
-  });
+  const task = loadPdf(url);
   signal.addEventListener(
     "abort",
     () => {
@@ -194,7 +239,7 @@ export async function openPdf(
       id: String(i),
       size: 1,
       pageSpread: i % 2 ? "right" : "left",
-      load: async () => pageFrame(await pdf.getPage(i + 1), signal, fail),
+      load: async () => pageFrame(await pdf.getPage(i + 1), signal),
     })),
     splitTOCHref: (href: string) => [href],
     getTOCFragment: () => null,

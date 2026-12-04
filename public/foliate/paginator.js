@@ -265,7 +265,7 @@ const slideTurnAnimation = (element, scrollProp, endValue, exitSign, width, dura
 // which the rigid column strip inside one iframe cannot provide. The View
 // Transitions API can: the browser rasterizes the outgoing page (overlays and
 // annotations included) as a snapshot that animates over the live, stationary
-// incoming page during the slide or curl. The choreography lives
+// incoming page — an Apple Books style slide or curl. The choreography lives
 // in a document-level stylesheet because the ::view-transition pseudo tree
 // attaches to the document root, not to the paginator's shadow root.
 const VIEW_TRANSITION_CLASSES = [
@@ -370,7 +370,7 @@ const injectViewTransitionStyles = () => {
         mix-blend-mode: normal;
     }
     /* Slide: the moving page travels over the still page with a soft edge
-       shadow. Forward moves the outgoing
+       shadow, like the Apple Books slide. Forward moves the outgoing
        snapshot out on top; backward brings the incoming snapshot in on
        top of the still outgoing page. */
     .foliate-vt-slide.foliate-vt-forward::view-transition-old(foliate-turn) {
@@ -400,7 +400,7 @@ const injectViewTransitionStyles = () => {
     @keyframes foliate-turn-slide-in-left { from { transform: translateX(-100%); } }
     @keyframes foliate-turn-slide-in-right { from { transform: translateX(100%); } }
     /* Curl: a fold line travels across the page, peeling it off the still
-       page underneath. The fold is an
+       page underneath like the Apple Books / Kindle curl. The fold is an
        oversized gradient mask slid across the OLD snapshot (mask-position is
        animatable; gradients themselves are not), so the page dissolves over
        a soft band at the traveling edge — the lifted-page falloff. Chrome
@@ -456,12 +456,12 @@ const easeOutQuad = x => 1 - (1 - x) * (1 - x)
 // limit — it just changes scroll offset each frame (incremental/tiled).
 // Returns the same kind of handle as startCssAnimateScroll; `interrupt()`
 // cancels the next frame and leaves the offset where the last frame put it.
-export const startRafAnimateScroll = (a, b, duration, ease, render) => {
+export const startRafAnimateScroll = (a, b, duration, ease, render, start) => {
     if (document.hidden) {
         render(lerp(a, b, 1))
         return { targetOffset: b, promise: Promise.resolve(false), interrupt: () => b }
     }
-    let start, rafId, resolve
+    let rafId, resolve
     let pos = a
     let done = false
     const promise = new Promise(r => resolve = r)
@@ -472,7 +472,7 @@ export const startRafAnimateScroll = (a, b, duration, ease, render) => {
             return resolve(false)
         }
         start ??= now
-        const fraction = Math.min(1, (now - start) / duration)
+        const fraction = Math.max(0, Math.min(1, (now - start) / duration))
         render(pos = lerp(a, b, ease(fraction)))
         if (fraction < 1) rafId = requestAnimationFrame(step)
         else {
@@ -1205,7 +1205,7 @@ class View {
         // Read every element's style before writing any of them. The margins
         // below are resolved values, so reading one flushes layout, and writing
         // the previous element's clamp dirtied it again — interleaving the two
-        // costs a full re-fragmentation of the section per element. A footnote-heavy
+        // costs a full re-fragmentation of the section per element. A Duokan
         // book marks each footnote with an inline <img>, so a volume kept in one
         // XHTML file reaches thousands of them and paged mode froze for minutes
         // (#6155). Batched, the whole pass costs one layout.
@@ -1262,7 +1262,7 @@ class View {
                     margin: '0',
                     // fit the whole page while keeping the aspect ratio
                     // ('contain' set for all images above); black bars fill
-                    // the leftover space in fullscreen mode
+                    // the leftover space like Duokan's native full-page render
                     'background-color': '#000',
                 })
                 // a page closer to a 20:9 phone than a 4:3 print cover shows
@@ -1281,7 +1281,7 @@ class View {
                         height: '100%',
                         margin: '0',
                         padding: '0',
-                        // a positioned wrapper (e.g. from full-bleed image handling)
+                        // a positioned wrapper (e.g. from duokan-bleed handling)
                         // would become the containing block for the pinned image,
                         // whose height:100% then resolves against the wrapper's
                         // zero height and the cover vanishes (#5263)
@@ -1639,6 +1639,8 @@ export class Paginator extends HTMLElement {
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
     #justAnchored = false
     #locked = false // while true, prevent any further navigation
+    #pageDrag = null
+    #turnStage = null
     #pagePreview = null
     #cancelPagePreview = null
     #styles
@@ -1869,7 +1871,7 @@ export class Paginator extends HTMLElement {
         // periodic mid-scroll relocate below; null when no run is in progress.
         let scrollBurstStart = null
         const debouncedScroll = debounce(() => {
-            if (this.#pagePreview) return
+            if (this.#pagePreview || this.#pageDrag || this.#turnStage) return
             scrollBurstStart = null
             if (this.scrolled && !this.#isAnimating) {
                 scrolledScrollRelocate()
@@ -1886,7 +1888,8 @@ export class Paginator extends HTMLElement {
                 this.#afterScroll('container-scroll')
             }
         }, 250)
-        this.#container.addEventListener('scroll', () => {
+        this.#root.addEventListener('scroll', event => {
+            if (event.target !== this.#container || this.#pageDrag) return
             if (this.#pagePreview) return
             if (!this.#isAnimating) this.dispatchEvent(new Event('scroll'))
             // Keep the per-view backgrounds glued to the content while a swipe
@@ -1967,7 +1970,7 @@ export class Paginator extends HTMLElement {
                 }
             }
             debouncedScroll()
-        })
+        }, true)
 
         const opts = { passive: false }
         this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
@@ -2198,6 +2201,7 @@ export class Paginator extends HTMLElement {
         const view = new View({
             container: this,
             onExpand: () => {
+                if (this.#views.get(index) !== view || this.#pageDrag && !this.#turnStage) return
                 this.#padLastPage()
                 // The primary view, or one before it, reflowed: what the
                 // last relocate measured may no longer be on the page.
@@ -2272,7 +2276,7 @@ export class Paginator extends HTMLElement {
         this.#viewSizes.delete(index)
         if (shift) this.containerPosition = position + shift
         this.#padLastPage()
-        this.sections[index]?.unload?.()
+        if (!this.#turnStage?.views.has(index)) this.sections[index]?.unload?.()
     }
     #destroyAllViews() {
         for (const [index] of this.#views) this.#destroyView(index)
@@ -2553,6 +2557,7 @@ export class Paginator extends HTMLElement {
     render() {
         // Restore the real viewport before reflow anchors it at a new size.
         this.#cancelPagePreview?.()
+        if (!this.#turnStage) this.cancelPageTurn()
         if (this.#views.size === 0) return
         const primaryView = this.#primaryView
         if (!primaryView) return
@@ -2620,7 +2625,7 @@ export class Paginator extends HTMLElement {
         return this.#renderedEnd - this.#getViewOffset(this.#primaryIndex)
     }
     get page() {
-        return Math.floor(((this.start + this.end) / 2) / this.size)
+        return this.#pageDrag?.page ?? Math.floor(((this.start + this.end) / 2) / this.size)
     }
     get pages() {
         const primaryView = this.#primaryView
@@ -3905,7 +3910,7 @@ export class Paginator extends HTMLElement {
     // Turn the page with a View Transitions snapshot (#555): the live
     // content jumps to the destination inside the transition callback, then
     // the rasterized outgoing page slides away or curls open ON TOP of it, so
-    // the incoming page stays perfectly still underneath.
+    // the incoming page stays perfectly still underneath (Apple Books style).
     // Forward turns move the old snapshot out; backward turns bring the new
     // snapshot in over the still page. The choreography is selected with
     // classes on the document root, where the ::view-transition pseudo tree
@@ -3967,6 +3972,7 @@ export class Paginator extends HTMLElement {
         return this.#scrollToAnchor(anchor, select ? 'selection' : 'navigation', smooth)
     }
     async #scrollToAnchor(anchor, reason = 'anchor', smooth = false) {
+        if (this.#pageDrag && !this.#turnStage && reason === 'anchor') return
         this.#anchor = anchor
         const rects = uncollapse(anchor)?.getClientRects?.()
         // if anchor is an element or a range
@@ -3976,7 +3982,7 @@ export class Paginator extends HTMLElement {
             const rect = Array.from(rects)
                 .find(r => r.width > 0 && r.height > 0 && r.x >= 0 && r.y >= 0) || rects[0]
             // An anchor can have no client rects at all: a range over content
-            // that is entirely absolutely positioned (e.g. a fullscreen
+            // that is entirely absolutely positioned (e.g. a Duokan fullscreen
             // cover pins its only image) has no in-flow boxes. Bailing without
             // scrolling would leave #scrollBounds unseeded, and scrollBy/snap
             // then silently drop every swipe on the page (#5263). Settle on
@@ -4257,12 +4263,14 @@ export class Paginator extends HTMLElement {
             if (detail.size != null) detail.size /= count
         }
         detail.index = spine ?? index
-        this.dispatchEvent(new CustomEvent('relocate', { detail }))
+        if (!this.#pageDrag) this.dispatchEvent(new CustomEvent('relocate', { detail }))
     }
     async #display(promise) {
+        const container = this.#container
         this.#stabilizing = true
         this.#container.style.opacity = '0'
         const { index, src, data, anchor, onLoad, select } = await promise
+        if (container !== this.#container) return
         this.#primaryIndex = index
         this.#syncA11y()
         const hasFocus = this.#primaryView?.document?.hasFocus()
@@ -4321,9 +4329,11 @@ export class Paginator extends HTMLElement {
                 }
             }
         }
+        if (container !== this.#container) return
         const resolvedAnchor = (typeof anchor === 'function'
             ? anchor(primaryView.document) : anchor) ?? 0
         await this.scrollToAnchor(resolvedAnchor, select)
+        if (container !== this.#container) return
         if (hasFocus && !isTypingOutside()) this.focusView()
         // Reveal content now that primary section is positioned
         this.#container.style.opacity = '1'
@@ -4630,7 +4640,7 @@ export class Paginator extends HTMLElement {
             }
             const oldIndex = this.#primaryIndex
             const onLoad = async detail => {
-                if (oldIndex >= 0 && !this.#views.has(oldIndex))
+                if (oldIndex >= 0 && !this.#views.has(oldIndex) && !this.#turnStage)
                     this.sections[oldIndex]?.unload?.()
                 this.#applyStyles(detail.doc)
                 await yieldToFrame()
@@ -4723,6 +4733,152 @@ export class Paginator extends HTMLElement {
             return this.#adjacentIndex(dir, fromIndex)
         }
         return index
+    }
+    // The two writing modes use different grid tracks and scroll axes. Keep
+    // the outgoing iframe in its original grid while laying out the new one.
+    #useGrid(top) {
+        this.#observer.unobserve(this.#container)
+        this.#top = top
+        this.#background = top.querySelector('#background')
+        this.#header = top.querySelector('#header')
+        this.#footer = top.querySelector('#footer')
+        this.#container = top.querySelector('#container')
+        this.#observer.observe(this.#container)
+    }
+    #visibleTurnTarget(direction) {
+        const page = this.#renderedPage + direction
+        if (page < 0 || page >= this.#renderedPages) return null
+        const start = page * this.size, end = start + this.size
+        for (const [index, view] of this.#views) {
+            const left = this.#getViewOffset(index)
+            if (left < end && left + view.element.getBoundingClientRect()[this.sideProp] > start
+                && !view.rendered) return null
+        }
+        return this.#rtl && !this.#vertical ? -start : start
+    }
+    // A preview changes the visible offset but only its commit relocates.
+    beginPageTurn(forward) {
+        if (this.scrolled || this.#locked || this.#pageDrag || !this.size) return false
+        const direction = forward ? 1 : -1
+        const drag = { page: this.page, origin: this.containerPosition,
+            direction, progress: 0, target: this.#visibleTurnTarget(direction) }
+        this.#pageDrag = drag
+        if (drag.target != null) return true
+        return this.#prepareNeighbor(drag)
+    }
+    async #prepareNeighbor(drag) {
+        if (this.#fillPromise) await this.#fillPromise
+        if (this.#pageDrag !== drag) return false
+        drag.origin = this.containerPosition
+        drag.target = this.#visibleTurnTarget(drag.direction)
+        if (drag.target != null) {
+            this.movePageTurn(drag.progress)
+            return true
+        }
+        const edge = this.#sortedViews.at(drag.direction > 0 ? -1 : 0)?.[0]
+        const destination = await this.#adjacentUnit(drag.direction, edge)
+        if (this.#pageDrag !== drag) return false
+        if (destination == null) { this.cancelPageTurn(); return false }
+        const previous = this.#top, views = this.#views, index = this.#primaryIndex
+        const anchor = this.#anchor, layout = this.#lastLayout
+        const vertical = this.#vertical, rtl = this.#rtl, bounds = this.#scrollBounds
+        const range = this.#lastVisibleRange, relocated = this.#relocatedAt
+        const next = previous.cloneNode(false)
+        for (const child of previous.children) next.append(child.cloneNode(false))
+        Object.assign(next.style, { position: 'absolute', inset: '0', opacity: '0', pointerEvents: 'none' })
+        next.inert = true
+        this.#root.append(next)
+        this.#turnStage = { previous, next, views, finish: commit => {
+            if (commit) {
+                for (const [i, view] of views) {
+                    view.destroy()
+                    if (!this.#views.has(i)) this.sections[i]?.unload?.()
+                }
+                previous.remove()
+                next.inert = false
+                for (const key of ['position', 'inset', 'opacity', 'pointer-events', 'transform'])
+                    next.style.removeProperty(key)
+            } else {
+                this.#destroyAllViews()
+                this.#useGrid(previous)
+                this.#views = views
+                this.#primaryIndex = index
+                this.#vertical = vertical
+                this.#rtl = rtl
+                this.#lastLayout = layout
+                this.#anchor = anchor
+                this.#lastVisibleRange = range
+                this.#relocatedAt = relocated
+                this.#scrollBounds = bounds
+                this.containerPosition = drag.origin
+                this.#stabilizing = false
+                previous.style.transform = ''
+                next.remove()
+            }
+            this.#turnStage = null
+        } }
+        this.#views = new Map()
+        this.#useGrid(next)
+        this.#container.style.transition = 'none'
+        try {
+            await this.#goTo({ index: destination, anchor: drag.direction > 0 ? 0 : 1 })
+            if (this.#pageDrag !== drag) return false
+            if (!this.#primaryView?.rendered) throw new Error('Could not lay out the next section')
+            drag.sign = (rtl ? 1 : -1) * drag.direction
+            // Opposite writing axes can place all ink at opposite edges.
+            // Two translating grids would sweep an empty viewport between them.
+            drag.changesAxis = this.#vertical !== vertical
+            if (!drag.changesAxis) next.style.opacity = '1'
+            this.movePageTurn(drag.progress)
+            return true
+        } catch (error) {
+            if (this.#pageDrag !== drag) return false
+            this.cancelPageTurn()
+            throw error
+        }
+    }
+    movePageTurn(progress) {
+        const drag = this.#pageDrag
+        if (!drag) return
+        drag.progress = Math.max(0, Math.min(1, progress))
+        if (drag.changesAxis) return
+        if (this.#turnStage && drag.sign) {
+            const translate = n => `translate3d(${drag.sign * n * 100}%,0,0)`
+            this.#turnStage.previous.style.transform = translate(drag.progress)
+            this.#turnStage.next.style.transform = translate(drag.progress - 1)
+        } else if (drag.target != null)
+            this.containerPosition = lerp(drag.origin, drag.target, drag.progress)
+    }
+    async endPageTurn(commit, duration = 160) {
+        const drag = this.#pageDrag
+        if (!drag) return false
+        const end = commit ? 1 : 0
+        if (!drag.changesAxis && duration && end !== drag.progress) {
+            drag.animation = startRafAnimateScroll(drag.progress, end, duration, easeOutQuad,
+                progress => this.movePageTurn(progress), document.timeline.currentTime ?? performance.now())
+            await drag.animation.promise
+        }
+        if (this.#pageDrag !== drag) return false
+        if (commit && drag.returning)
+            return this.endPageTurn(false, duration * drag.progress)
+        this.movePageTurn(end)
+        this.#pageDrag = null
+        this.#turnStage?.finish(commit)
+        if (commit) await this.#scrollTo(this.containerPosition, 'page')
+        return commit
+    }
+    finishPageTurn(reverse = false) {
+        const drag = this.#pageDrag
+        if (drag && reverse) drag.returning = true
+        drag?.animation?.interrupt()
+    }
+    cancelPageTurn() {
+        const drag = this.#pageDrag
+        if (!drag) return
+        this.finishPageTurn()
+        this.movePageTurn(0)
+        this.#pageDrag = null
+        this.#turnStage?.finish(false)
     }
     async #turnPage(dir, distance) {
         const nativeCommit = this.hasAttribute('data-native-paper-commit')
@@ -4912,6 +5068,8 @@ export class Paginator extends HTMLElement {
         this.#primaryView?.destroyLoupe()
     }
     destroy() {
+        this.cancelPageTurn()
+        this.#turnStage = null
         const transition = (this.#vtDrag ?? this.#vtFinishing)?.transition
             ?? this.#vtProgrammatic?.transition
         this.#vtDrag = null
@@ -4927,7 +5085,7 @@ export class Paginator extends HTMLElement {
             this.#vtCleanup()
             this.#isAnimating = false
         }
-        this.#observer.unobserve(this)
+        this.#observer.disconnect()
         this.#destroyAllViews()
         this.#mediaQuery.removeEventListener('change', this.#mediaQueryListener)
         this.#transformTarget?.removeEventListener('data', this.#transformCSS)

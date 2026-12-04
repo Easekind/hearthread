@@ -15,6 +15,7 @@ fn main() {
         .build(context)
         .unwrap();
     let dir = app.path().app_data_dir().unwrap();
+    let cache = app.path().app_cache_dir().unwrap();
     let handle = app.handle().clone();
     app.listen("smoke-step", |event| eprintln!("smoke {}", event.payload()));
     app.listen("smoke-result", move |event| {
@@ -41,6 +42,7 @@ fn main() {
         }
         if let tauri::RunEvent::Exit = event {
             let _ = std::fs::remove_dir_all(&dir);
+            let _ = std::fs::remove_dir_all(&cache);
         }
     });
 }

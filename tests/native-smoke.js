@@ -322,6 +322,25 @@
       throw Error(
         "Expected all three SQLite book records in the new collection",
       );
+    const markdownBook = records.find((book) => book.type === "MD");
+    await until(() => {
+      const title = query(
+        '[data-wall-id="' + markdownBook.id + '"] .markdown-jacket-title',
+      );
+      return title?.textContent === "原生验证" && title.clientHeight > 0;
+    }, "show the opening Markdown heading on its cover");
+    await note("displayed the imported Markdown title on its cover");
+    const pdfBook = records.find((book) => book.type === "PDF");
+    await until(
+      () =>
+        query('[data-wall-id="' + pdfBook.id + '"] img.import-cover')
+          ?.naturalWidth === 320,
+      "decode cached PDF first page",
+    );
+    const coverPath = await ipc("pdf_cover_path", { digest: pdfBook.object });
+    if (!coverPath?.endsWith(pdfBook.object + ".webp"))
+      throw Error("Missing cached WebP");
+    await note("decoded cached PDF cover from " + coverPath);
     const jacket = records.find((book) => book.cover);
     if (jacket) {
       await until(

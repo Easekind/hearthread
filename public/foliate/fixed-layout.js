@@ -796,6 +796,11 @@ export class FixedLayout extends HTMLElement {
                     // the rebuild, re-emit create-overlayer so listeners can
                     // re-anchor annotations against the fresh DOM.
                     const refreshed = p.then(() => this.#refreshOverlayerForFrame(frame))
+                    // Resize and theme updates can redraw without a navigation
+                    // caller awaiting the result. Surface those errors too.
+                    if (!preview && !pageTurn) refreshed.catch(error => {
+                        if (!this.#destroyed) this.dispatchEvent(new CustomEvent('render-error', { detail: error }))
+                    })
                     frame.rendered = refreshed
                     renderPromises.push(refreshed)
                 }
@@ -1886,13 +1891,15 @@ export class FixedLayout extends HTMLElement {
                         transform: this.#pageTurnTransform(turn, progress, offset),
                         offset: Math.abs((progress - from) / (target - from)),
                     })), { duration, easing: 'cubic-bezier(0.2,0,0.2,1)', fill: 'both' })
+                    if (document.timeline.currentTime != null)
+                        animation.startTime = document.timeline.currentTime
                     turn.animations.push(animation)
                 }
             }
             await Promise.all(turn.animations.map(animation => animation.finished.catch(() => {})))
         }
         if (this.#pageTurn !== turn) return false
-        if (!commit) { this.cancelPageTurn(); return false }
+        if (!commit || turn.returning) { this.cancelPageTurn(); return false }
         this.movePageTurn(1)
         for (const animation of turn.animations) animation.cancel()
         turn.committing = true
@@ -1937,6 +1944,15 @@ export class FixedLayout extends HTMLElement {
         this.#reportLocation('page')
         this.#preloadNextSpreads()
         return true
+    }
+    finishPageTurn(reverse = false) {
+        const turn = this.#pageTurn
+        if (!turn) return
+        if (reverse) turn.returning = true
+        for (const animation of turn.animations) {
+            if (reverse) animation.reverse()
+            else animation.finish()
+        }
     }
     cancelPageTurn() {
         const turn = this.#pageTurn
@@ -2065,7 +2081,9 @@ export class FixedLayout extends HTMLElement {
                     // zoomed in lands at fit-page and draws again.
                     await Promise.all(this.#render(side, false, frames, this.#scaleFactor))
                 } catch {
-                    this.#prerenderedSpreads.delete(cacheKey)
+                    // A load failure has no cache entry. A drawing failure
+                    // still owns mounted frames: retain them for retry or
+                    // normal eviction instead of orphaning their iframes.
                 } finally {
                     this.#activePreloads--
                     this.#processPreloadQueue()
