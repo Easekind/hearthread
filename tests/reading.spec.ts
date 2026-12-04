@@ -120,6 +120,74 @@ test("Markdown file import, search, resume, deduplication and byte-for-byte expo
   expect(await readFile((await (await download).path())!)).toEqual(file.buffer);
   await expect(page.locator(".toast")).toHaveText("已导出 1 本书");
 });
+test("长篇 EPUB 的阅读进度在书墙、续读栏和列表均保留一位小数", async ({
+  page,
+}) => {
+  const entries = unzipSync(
+    await readFile("tests/fixtures/four-chapters.epub"),
+  );
+  // Two short opening pages followed by a much larger chapter.
+  const chapter = (body: string) =>
+    strToU8(
+      '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Test</title></head><body>' +
+        body +
+        "</body></html>",
+    );
+  entries["c0.xhtml"] = chapter("<p>Opening page</p>");
+  entries["c1.xhtml"] = chapter("<p>Second page</p>");
+  entries["c3.xhtml"] = chapter(
+    "<p>A paragraph in the main text.</p>".repeat(4000),
+  );
+  const buffer = Buffer.from(zipSync(entries));
+  const id = createHash("sha256").update(buffer).digest("hex");
+  await page.goto("/");
+  await upload(page, {
+    name: "long.epub",
+    mimeType: "application/epub+zip",
+    buffer,
+  });
+  const card = page.locator(`[data-wall-id="${id}"]`);
+  await expect(card.locator(".wall-meta")).toContainText("未读");
+  await card.locator(".wall-select").dblclick();
+  await tools(page);
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  await expect(page.locator(".page-position")).toHaveText("第 2 页");
+  await page.getByRole("button", { name: "返回书库" }).click();
+  await expect(card.locator(".wall-meta")).toContainText("0.2%");
+  await card.locator(".wall-select").click();
+  await expect(page.locator(".reading-dock")).toContainText("已读 0.2%");
+  await expect(page.locator(".read-button")).toHaveText("继续阅读");
+  await page.getByRole("button", { name: "列表", exact: true }).click();
+  const row = page
+    .locator("tr")
+    .filter({ has: page.locator(`[data-open="${id}"]`) });
+  await expect(row.locator("td").nth(2)).toHaveText("0.2%");
+  // A saved position still counts when its stored percentage is exactly zero.
+  const savedPercent = await page.evaluate(async (id) => {
+    const ipc = Reflect.get(window, "__TAURI_INTERNALS__").invoke;
+    const [book] = await ipc("select_books", { selection: { ids: [id] } });
+    await ipc("commit", {
+      batch: {
+        reading: [
+          {
+            id,
+            expected: book.readingVersion,
+            reading: { ...book, progress: 0 },
+          },
+        ],
+      },
+    });
+    return book.progress;
+  }, id);
+  expect(savedPercent).toBeGreaterThan(0);
+  expect(savedPercent).toBeLessThan(1);
+  await page.reload();
+  await expect(row.locator("td").nth(2)).toHaveText("0.0%");
+  await row.locator("[data-open]").click();
+  await tools(page);
+  await expect(page.locator(".page-position")).toHaveText("第 2 页");
+});
+
 test("EPUB repagination, contents and CFI resume", async ({ page }) => {
   const file = {
     name: "sample.epub",

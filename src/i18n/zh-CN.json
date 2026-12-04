@@ -186,7 +186,7 @@
   "book.actions": "{{title}} 的操作",
   "book.more": "{{title}} 的更多操作",
   "book.select": "选择 {{title}}",
-  "book.percent": "已读 {{percent}}%",
+  "book.percent": "已读 {{percent}}",
   "library.query": "“{{query}}” 的搜索结果",
   "collection.empty": "「{{name}}」里还没有书",
   "selection.count": "已选 {{count}} 本",

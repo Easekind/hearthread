@@ -310,9 +310,17 @@ const dockEnd = html.indexOf("</footer>", dockStart) + "</footer>".length;
 if (dockStart < 0 || dockEnd <= dockStart) throw Error("Missing shelf footer");
 const dock = html.slice(dockStart, dockEnd);
 replace(dock, "${readingDock(b)}");
+replace("b.progress?b.progress+'%':'未读'", "shelfPercent(b)??'未读'");
+replace("x.progress?x.progress+'%':'未读'", "shelfPercent(x)??'未读'");
 replace(
   "function spatialShelf(",
-  "function readingDock(b){return `" + dock + "`}\nfunction spatialShelf(",
+  "const shelfNumber=new Intl.NumberFormat('en',{minimumFractionDigits:1,maximumFractionDigits:1});\n" +
+    "function shelfPercent(b){if(!b.progress&&!b.lastReadOrder)return;return shelfNumber.format(b.progress)+'%'}\n" +
+    "function readingDock(b){const percent=shelfPercent(b);return `" +
+    dock
+      .replace("b.progress?`已读 ${b.progress}%`", "percent?`已读 ${percent}`")
+      .replace("b.progress?'继续阅读'", "percent?'继续阅读'") +
+    "`}\nfunction spatialShelf(",
 );
 replace(
   "const layer=document.querySelector('.layer-scroll');if(layer)layer.scrollTop=y;",

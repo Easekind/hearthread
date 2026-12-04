@@ -73,6 +73,35 @@ for (const [width, height] of [
                   ? "library"
                   : surface),
         );
+        if (surface === "library") {
+          if (name === "edition") {
+            await page.evaluate(
+              "books.find(b=>b.id===1).progress=0.179;render()",
+            );
+          } else {
+            await page.evaluate(async () => {
+              const ipc = Reflect.get(window, "__TAURI_INTERNALS__").invoke;
+              const [book] = await ipc("select_books", {
+                selection: { ids: ["1"] },
+              });
+              await ipc("commit", {
+                batch: {
+                  reading: [
+                    {
+                      id: book.id,
+                      expected: book.readingVersion,
+                      reading: { ...book, progress: 0.179 },
+                    },
+                  ],
+                },
+              });
+            });
+            await page.reload();
+          }
+          await expect(
+            page.locator('[data-wall-id="1"] .wall-meta'),
+          ).toContainText("0.2%");
+        }
         if (surface === "pagination") {
           if (name === "edition") {
             await page.evaluate(

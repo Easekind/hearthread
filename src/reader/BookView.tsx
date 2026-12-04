@@ -321,7 +321,7 @@ export default function BookView(props: EngineProps) {
             index: section,
             location: String(section + 1),
             chapter: "",
-            progress: Math.round(((section + 1) * 100) / book.sections.length),
+            progress: ((section + 1) * 100) / book.sections.length,
           });
           return;
         }
@@ -367,7 +367,7 @@ export default function BookView(props: EngineProps) {
           atEnd,
           location,
           chapter: toc[index]?.label ?? "",
-          progress: Math.round((p.fraction || 0) * 100),
+          progress: (p.fraction || 0) * 100,
           index,
         });
       });

@@ -186,7 +186,7 @@
   "book.actions": "Actions for {{title}}",
   "book.more": "More actions for {{title}}",
   "book.select": "Select {{title}}",
-  "book.percent": "{{percent}}% read",
+  "book.percent": "{{percent}} read",
   "library.query": "Results for “{{query}}”",
   "collection.empty": "No books in “{{name}}”",
   "selection.count": "{{count}} selected",

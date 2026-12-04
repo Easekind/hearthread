@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { CollectionPicker } from "./CollectionPicker";
-import { chapterLabel } from "./labels";
+import { chapterLabel, readingPercent } from "./labels";
 import { useShelfPage, pageSize } from "./useShelfPage";
 import { files } from "../storage/files";
 import { useEffect, useRef, useState } from "react";
@@ -88,6 +88,7 @@ export function Shelf({
   }, [data.revision, folder]);
   const current = items.find((b) => b.id === selected) ?? items[0];
   const chapter = current && chapterLabel(current);
+  const percent = current && readingPercent(current);
   function step(delta: number) {
     if (items.length)
       setSelected(
@@ -337,7 +338,7 @@ export function Shelf({
                   </td>
                   <td className="muted">{b.type}</td>
                   <td className="num">
-                    {b.progress ? b.progress + "%" : t("book.unread")}
+                    {readingPercent(b) ?? t("book.unread")}
                   </td>
                   <td className="num muted">{b.size}</td>
                   <td>{!batch && menu(b)}</td>
@@ -427,9 +428,7 @@ export function Shelf({
                 </button>
                 <div className="wall-meta">
                   <span>{b.type}</span>
-                  <span>
-                    {b.progress ? b.progress + "%" : t("book.unread")}
-                  </span>
+                  <span>{readingPercent(b) ?? t("book.unread")}</span>
                   {menu(b)}
                 </div>
               </article>
@@ -443,8 +442,8 @@ export function Shelf({
               <div>
                 <strong title={current.title}>{current.title}</strong>
                 <span>
-                  {current.progress
-                    ? t("book.percent", { percent: current.progress })
+                  {percent
+                    ? t("book.percent", { percent })
                     : t("book.notStarted")}
                   <span className="dock-chapter" title={chapter || undefined}>
                     {chapter && " / " + chapter}
@@ -467,7 +466,7 @@ export function Shelf({
                 className="button primary read-button"
                 onClick={() => open(current)}
               >
-                {current.progress ? t("book.resume") : t("book.start")}
+                {percent ? t("book.resume") : t("book.start")}
                 <Icon name="arrow" />
               </button>
             </div>
