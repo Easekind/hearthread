@@ -942,6 +942,39 @@ for (const [id, format] of [
   });
 }
 
+test("EPUB 翻过第 5 页后保存进度不会重新排版", async ({ page }) => {
+  await page.goto("/#read-1");
+  await tools(page);
+  const label = page.locator(".page-position");
+  const next = page.getByRole("button", { name: "下一页", exact: true });
+  for (let n = 2; n <= 5; n++) {
+    await next.click();
+    await expect(label).toHaveText(`第 ${n} 页`);
+  }
+  const styleCalls = await page.locator("foliate-view").evaluateHandle((el) => {
+    const renderer = (el as EpubView).renderer;
+    const setStyles = renderer.setStyles!.bind(renderer);
+    let calls = 0;
+    renderer.setStyles = (css) => {
+      calls++;
+      setStyles(css);
+    };
+    return () => calls;
+  });
+  const saved = page.waitForResponse("**/__test_library__/library_overview");
+  await next.click();
+  await expect(label).toHaveText("第 6 页");
+  await (await saved).finished();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(label).toHaveText("第 6 页");
+  expect(await styleCalls.evaluate((count) => count())).toBe(0);
+});
+
 test("导入 EPUB 跨未读章节跳转后按实际排版累计页码", async ({ page }) => {
   const entries = unzipSync(
     await readFile("tests/fixtures/four-chapters.epub"),

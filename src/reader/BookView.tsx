@@ -149,9 +149,11 @@ export default function BookView(props: EngineProps) {
       live = false;
     };
   }, [props.prefs.customFont, props.book.type]);
+  const fontFamily = readingFontFamily(props.prefs);
   useEffect(() => {
+    // Saving progress refreshes prefs. Reapplying identical styles reanchors the page.
     style();
-  }, [props.prefs]);
+  }, [fontFamily, props.prefs.size, props.prefs.leading, props.prefs.paper]);
   useEffect(() => {
     let live = true;
     let publication: Publication | undefined;
