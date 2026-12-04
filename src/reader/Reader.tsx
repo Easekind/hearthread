@@ -28,10 +28,12 @@ export default function Reader({
   book,
   prefs,
   close,
+  notify,
 }: {
   book: Book;
   prefs: Preferences;
   close: () => void;
+  notify: (message: string) => void;
 }) {
   const [source, setSource] = useState(""),
     [error, setError] = useState(""),
@@ -73,6 +75,7 @@ export default function Reader({
     timer.current = setTimeout(flush, 200);
   }
   async function leave() {
+    engine.current?.cancelTurn();
     try {
       await flush();
       close();
@@ -204,6 +207,8 @@ export default function Reader({
     position,
     toggle,
     fail,
+    turnFailed: (e: unknown) =>
+      notify(e instanceof Error ? e.message : String(e)),
     pages: setPages,
     ready: (api: ReaderEngine, items: Destination[]) => {
       engine.current = api;

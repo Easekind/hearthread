@@ -1,5 +1,6 @@
 import { searchPublication, highlightHit } from "./search";
 import type { SearchHit } from "./engine";
+import { pageTurns } from "./pageTurns";
 import { bindSwipe } from "./swipe";
 import { wheelPaging } from "./wheel";
 import { t } from "../i18n";
@@ -168,9 +169,7 @@ export default function BookView(props: EngineProps) {
       let book: Publication;
       if (format === "PDF") {
         const { openPdf } = await import("./pdf");
-        book = await openPdf(props.source, controller.signal, (error) => {
-          if (live) latest.current.fail(error);
-        });
+        book = await openPdf(props.source, controller.signal);
       } else {
         const response = await fetch(props.source, {
           signal: controller.signal,
@@ -201,22 +200,20 @@ export default function BookView(props: EngineProps) {
         explicitJump.current = undefined;
       });
       let activeHit: SearchHit | undefined;
-      let pending = Promise.resolve();
-      const turn = (direction: number) => {
-        explicitJump.current = undefined;
-        // The paginator ignores navigation while a previous turn is settling.
-        pending = pending
-          .then(async () => {
-            if (!live) return;
-            if (direction > 0) await node.next();
-            else await node.prev();
-          })
-          .catch((error) => {
-            if (live) latest.current.fail(error);
-          });
-      };
+      const turns = pageTurns(
+        node,
+        controller.signal,
+        (error) => {
+          if (live) latest.current.turnFailed(error);
+        },
+        () => {
+          explicitJump.current = undefined;
+        },
+      );
+
+      const turn = turns.step;
       const wheel = wheelPaging(node, turn, controller.signal);
-      bindSwipe(el, node, turn, controller.signal);
+      bindSwipe(el, node, turns, controller.signal);
       el.addEventListener("wheel", wheel, {
         passive: false,
         signal: controller.signal,
@@ -240,7 +237,7 @@ export default function BookView(props: EngineProps) {
             "::highlight(found-passage){background-color:#f2c56e;color:#302214;text-decoration:underline}";
           doc.head?.append(style);
         }
-        bindSwipe(doc.documentElement, node, turn);
+        bindSwipe(doc.documentElement, node, turns);
         doc.addEventListener("wheel", wheel, { passive: false });
         doc.addEventListener("click", (e) => {
           if (
@@ -285,7 +282,7 @@ export default function BookView(props: EngineProps) {
         const { atStart, atEnd } = renderer;
         if (renderer.getPageRange) {
           const request = ++pageRequest;
-          latest.current.pages([]);
+
           void renderer
             .getPageRange(
               fontBytes.current ? latest.current.prefs.customFont : undefined,
@@ -383,6 +380,9 @@ export default function BookView(props: EngineProps) {
         node.close();
         return;
       }
+      node.renderer.addEventListener("render-error", (event) => {
+        if (live) latest.current.turnFailed((event as CustomEvent).detail);
+      });
       node.renderer.setAttribute("no-swipe", "");
       applyLayout();
       style();
@@ -414,11 +414,13 @@ export default function BookView(props: EngineProps) {
       latest.current.ready(
         {
           turn,
+          cancelTurn: turns.cancel,
           clearHighlight() {
             activeHit = undefined;
             highlightHit(node);
           },
           go: (target, hit) => {
+            turns.cancel();
             activeHit = hit;
             highlightHit(node, hit);
             const jump = () => {

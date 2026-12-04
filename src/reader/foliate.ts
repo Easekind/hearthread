@@ -66,6 +66,11 @@ export interface EpubView extends HTMLElement {
   prev(): Promise<void>;
   next(): Promise<void>;
   renderer: HTMLElement & {
+    beginPageTurn(forward: boolean): boolean | Promise<boolean>;
+    movePageTurn(progress: number): void;
+    endPageTurn(commit: boolean, duration: number): Promise<boolean>;
+    finishPageTurn(reverse?: boolean): void;
+    cancelPageTurn(): void;
     readonly atStart: boolean;
     readonly atEnd: boolean;
     getPageRange?(

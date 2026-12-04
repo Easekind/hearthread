@@ -109,6 +109,9 @@ export async function attachLibrary(page: Page) {
     });
   });
   return async () => {
+    // Reading progress may still be debounced when the scenario ends. Stop
+    // accepting requests and drain their handlers before closing the driver.
+    if (!page.isClosed()) await page.unrouteAll({ behavior: "wait" });
     await queue;
     child.stdin.end();
     await closed;

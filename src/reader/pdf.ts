@@ -13,11 +13,7 @@ import { loadSearch, searchLimit } from "./search";
 
 GlobalWorkerOptions.workerSrc = worker;
 
-function pageFrame(
-  page: PDFPageProxy,
-  signal: AbortSignal,
-  fail: (error: unknown) => void,
-) {
+function pageFrame(page: PDFPageProxy, signal: AbortSignal) {
   const { width, height } = page.getViewport({ scale: 1 });
   const data = `<!doctype html><meta name="viewport" content="width=${width},height=${height}"><style>${pageStyle}</style><canvas aria-label="${t("reader.page", { number: page.pageNumber })}"></canvas><div class="textLayer"></div>`;
   // The fixed-layout renderer can display a cached and a fresh frame for the
@@ -70,17 +66,8 @@ function pageFrame(
         render.cancel();
         layer.cancel();
       };
-      // A page can stay cached after a turn. Stop drawing as soon as its
-      // frame is hidden; revisiting it will request a fresh bitmap.
-      const slot = doc.defaultView?.frameElement?.parentElement;
-      const visibility = new MutationObserver(() => {
-        if (slot?.style.visibility === "hidden") cancel();
-      });
-      if (slot)
-        visibility.observe(slot, {
-          attributes: true,
-          attributeFilter: ["style"],
-        });
+      // A hidden neighbor may be the incoming page. Its bitmap belongs to
+      // the frame until its scale changes, it is evicted, or the book closes.
       signal.addEventListener("abort", cancel, { once: true });
       doc.defaultView?.addEventListener("pagehide", cancel, { once: true });
       const done = Promise.all([render.promise, layer.render()])
@@ -94,10 +81,12 @@ function pageFrame(
           }
         })
         .catch((error) => {
-          if (!cancelled) fail(error);
+          if (!cancelled) {
+            frames.delete(doc);
+            throw error;
+          }
         })
         .finally(() => {
-          visibility.disconnect();
           signal.removeEventListener("abort", cancel);
           doc.defaultView?.removeEventListener("pagehide", cancel);
         });
@@ -159,11 +148,7 @@ async function outlineChapters(pdf: PDFDocumentProxy) {
   return chapters.sort((a, b) => a.page - b.page);
 }
 
-export async function openPdf(
-  url: string,
-  signal: AbortSignal,
-  fail: (error: unknown) => void,
-) {
+export async function openPdf(url: string, signal: AbortSignal) {
   signal.throwIfAborted();
   const resource = (folder: string) =>
     new URL("/pdf-resources/" + folder + "/", location.href).href;
@@ -194,7 +179,7 @@ export async function openPdf(
       id: String(i),
       size: 1,
       pageSpread: i % 2 ? "right" : "left",
-      load: async () => pageFrame(await pdf.getPage(i + 1), signal, fail),
+      load: async () => pageFrame(await pdf.getPage(i + 1), signal),
     })),
     splitTOCHref: (href: string) => [href],
     getTOCFragment: () => null,

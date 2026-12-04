@@ -420,6 +420,7 @@ export default function App() {
         <Suspense fallback={null}>
           {active && (
             <Reader
+              notify={notify}
               key={active.id}
               book={active}
               prefs={data.prefs}

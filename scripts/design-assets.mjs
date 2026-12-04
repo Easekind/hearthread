@@ -61,7 +61,7 @@ const chapters = evaluate("chapterNames"),
 // The HTML design can be opened directly from disk, including its paginated preview.
 execFileSync("bun", [
   "build",
-  "public/foliate/paginator.js",
+  "scripts/design-paginator.ts",
   "--format=iife",
   "--minify",
   "--banner=/* Foliate paginator · MIT · see ../../../public/foliate/LICENSE */",

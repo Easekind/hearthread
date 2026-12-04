@@ -21,13 +21,15 @@ Bun 和 Cargo 分别通过 `bun.lock` 和 `Cargo.lock` 锁定依赖版本。Bun 
 
 EPUB 目录使用书内导航条目和目标地址，包括指向同一文件内不同小节的锚点。没有目录的书按书脊顺序导航。EPUB 与 Markdown 的阅读记录同时保存正文位置和目录序号，供同一屏含有多个标题时恢复选中项。双页跨章时，从两个可见页面中定位所选目录锚点并保存它的 CFI。
 
-PDF 使用 PDF.js 6.5.438 的 legacy 主模块和 Worker。每个原页提供自己的页面尺寸、画布、文字层和按缩放比例重绘的回调，由固定版式 EPUB 使用的布局引擎负责摆页、缩放与翻页。PDF 始终按整页缩放。纸面使用阅读主题的底色，浅色主题将原页与纸色正片叠底，墨夜将反相后的原页与纸色滤色。主题切换保留现有画布和文字层。双屏从第 1、2 页开始配对，目录、搜索和续读保留原始页码。画布在 PDF.js 注册嵌入字体的主文档完成绘制后移入页内，文字层与画布使用相同缩放比例。翻页隐藏原页或页面尺寸变化时取消该帧的旧绘制，关书时释放解析任务。固定版式重新配对跨页时同时保留页组及所选的左页或右页，内置脚本在刷新引擎时应用这项修正。[固定版式页面回调](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/fixed-layout.js#L788-L815) · [PDF.js 页面绘制](https://mozilla.github.io/pdf.js/examples/)
+PDF 使用 PDF.js 6.5.438 的 legacy 主模块和 Worker。每个原页提供自己的页面尺寸、画布、文字层和按缩放比例重绘的回调，由固定版式 EPUB 使用的布局引擎负责摆页、缩放与翻页。PDF 始终按整页缩放。纸面使用阅读主题的底色，浅色主题将原页与纸色正片叠底，墨夜将反相后的原页与纸色滤色。主题切换保留现有画布和文字层。双屏从第 1、2 页开始配对，目录、搜索和续读保留原始页码。画布在 PDF.js 注册嵌入字体的主文档完成绘制后移入页内，文字层与画布使用相同缩放比例。相邻页可在原页可见时完成预绘。画布和文字层就绪后才开始切换，两页跨页一起提交。缩放改变、页框释放或关书会取消对应任务。固定版式重新配对跨页时同时保留页组及所选的左页或右页，内置脚本在刷新引擎时应用这项修正。[固定版式页面回调](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/fixed-layout.js#L788-L815) · [PDF.js 页面绘制](https://mozilla.github.io/pdf.js/examples/)
 
 Markdown 用 react-markdown 10.1.0 和 remark-gfm 4.0.1 将原文转成内存中的被动 XHTML 章节，目录指向一至六级标题。显示、搜索和书内链接使用同一份内容。单屏、双屏、正文字体、行距与翻页复用流式 EPUB 分页器，长文使用引擎的章节切分。续读用首个可见字符在全文中的相对位置，并记录同屏选中的目录项。内置书和导入书均通过同一阅读器打开原件。流式分页容器按两个 CSS 像素的倍数对齐，单页和双页的列宽都落在整数像素上，跨章翻页保持相同的正文起点。交互稿复用同版本的分页器。[章节分页](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/paginator.js) · [阅读视图的版式选择](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/view.js#L265-L273)
 
 书内搜索复用 foliate-js 的文字匹配器。EPUB 与 Markdown 由命中范围取得章节和 CFI，PDF 从每页的文字项取得起止偏移，定位时映射到 PDF.js 绘制的文字层。PDF 优先使用书签章节，缺少书签时使用原页码。面板按章节汇总当前显示的结果，最多列出 150 处。选中的范围通过所在页面的 CSS Custom Highlight 绘制，重排或重绘后重新定位。[文字匹配实现](../public/foliate/search.js) · [引擎版本](../public/foliate/REVISION)
 
-正文和页边共用滚轮手势状态。wheel-gestures 2.3.0 读取浏览器的惯性标记，在缺少标记时按采样速度估算手势边界。轻滚即可翻一屏，持续滚动时固定主轴，惯性尾段不再翻页。触屏按单指按下与松开的位置判断方向，超过点击抖动范围即可横滑、竖滑或斜滑翻页。各格式共用翻页队列，独立手势依次执行。[滚轮手势识别实现](https://github.com/xiel/wheel-gestures/blob/v2.3.0/src/wheel-gestures/wheel-gestures.ts)
+正文和页边共用滚轮手势状态。wheel-gestures 2.3.0 读取浏览器的惯性标记，在缺少标记时按采样速度估算手势边界。轻滚即可翻一屏，持续滚动时固定主轴，惯性尾段不再翻页。触屏按单指的屏幕坐标计算位移，超过点击抖动范围即可横滑、竖滑或斜滑翻页，拖回起点可取消。独立输入保留顺序，同向连翻可提前结束前一段动画，反向输入可直接退回原页。[滚轮手势识别实现](https://github.com/xiel/wheel-gestures/blob/v2.3.0/src/wheel-gestures/wheel-gestures.ts)
+
+PDF 和固定版式 EPUB 复用引擎的页面预绘与平移。流式 EPUB 和 Markdown 在已排好的分栏内移动可视位置，翻过书写方向边界时，用独立网格排好目标章节，旧章节的 iframe 在原网格内保持可见。横排与竖排交界处在松手或按键确认后同帧交接，从而保留两种书写方向各自的正文起点。拖动仅预览；翻页落定后更新页码、目录及续读位置。键盘和滚轮的完整平移为 160 毫秒，松手按剩余距离收尾，系统减少动态效果时直接切换。独立交互稿与应用共用翻页和触摸处理。引擎修订由 `public/foliate/REVISION` 记录。[相邻页预绘与提交](https://github.com/readest/foliate-js/blob/fd05acdeb0a1dc16752d252bbb4bf6971e175450/fixed-layout.js#L1751-L1804) · [PDF.js 页面绘制](https://mozilla.github.io/pdf.js/examples/)
 
 ## 界面语言
 

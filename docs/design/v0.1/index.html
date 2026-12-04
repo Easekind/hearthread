@@ -2128,6 +2128,8 @@ customElements.define('edition-pages', class extends HTMLElement {
   connectedCallback() {
     const pager=this.pager=document.createElement('foliate-paginator');
     this.append(pager);
+    this.gestures=new AbortController();
+    this.turns=EditionPagination.bind(pager,this.gestures.signal);
     const dual=spreadViewport.matches && preferredLayout==='double';
     const width=this.clientWidth;
     const margin=dual?Math.min(48,Math.round(width*.035)):48;
@@ -2167,7 +2169,7 @@ customElements.define('edition-pages', class extends HTMLElement {
     const css=getComputedStyle(this.closest('.reader'));
     this.pager.setStyles('::highlight(found-passage){background:#f2c56e;color:#302214}html,body{color:'+css.getPropertyValue('--reader-ink')+'!important;background:'+css.getPropertyValue('--reader-paper')+'!important}body,p,li,blockquote{font-family:'+readerFonts()+'!important;font-size:'+fontSize+'px!important;line-height:'+leading+'!important}');
   }
-  disconnectedCallback(){this.pager.destroy()}
+  disconnectedCallback(){this.gestures.abort();this.pager.destroy()}
 });
 const spreadViewport = matchMedia('(min-width: 720px) and (min-height: 500px)');
 let preferredLayout = 'single';
@@ -2496,9 +2498,9 @@ function renderCore(){const shelfScroll=document.querySelector('.shelf-scroll')?
  if(readingOpen&&document.querySelector('#app .studio'))document.querySelector('#app .studio').inert=true;else if(!layerBefore || !(readingOpen||libraryPanel))document.querySelector('#app').innerHTML=library();if(mobileNav){document.querySelector('.studio-workspace').inert=true;document.querySelector('.studio-nav').setAttribute('role','dialog');document.querySelector('.studio-nav').setAttribute('aria-modal','true');}
  document.querySelector('#library-layer').innerHTML=readingOpen?`<section class="reading-layer layer-scroll" role="dialog" aria-modal="true" aria-label="阅读书籍" tabindex="-1">${reader()}</section>`:libraryPanel?`<div class="library-scrim" data-action="close-library-panel"></div><section class="library-drawer layer-scroll" role="dialog" aria-modal="true" aria-label="${libraryPanel==='settings'?'设置':'状态示例'}" tabindex="-1"><div class="sheet-grab" aria-hidden="true"><i></i></div><button type="button" class="icon-button drawer-close" data-action="close-library-panel" aria-label="关闭面板">${icon('close')}</button>${surfaceMarkup(libraryPanel)}</section>`:'';
  document.querySelector('#menu-root').innerHTML='';
+ if(previousShelfKey===shelfKey&&previousPage===shelfPage)document.querySelector('.shelf-scroll')?.scrollTo(0,shelfScroll);
  const layer=document.querySelector('.layer-scroll');if(layer)layer.scrollTop=y;syncBrowserChrome();
  if(focusKey){const match=focusKey.id?document.getElementById(focusKey.id):[...document.querySelectorAll('button')].find(el=>Object.entries(focusKey).every(([k,v])=>el.dataset[k]===v));if(match&&!match.closest('[inert]'))match.focus({preventScroll:true})}
- if(previousShelfKey===shelfKey&&previousPage===shelfPage)document.querySelector('.shelf-scroll')?.scrollTo(0,shelfScroll);
 }
 
 const motionPreference=()=>document.documentElement.dataset.input==='keyboard'||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2875,8 +2877,8 @@ Object.assign(actions,{
 spreadViewport.addEventListener('change',()=>{if(readingOpen)render()});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(shellTheme==='system')render();else if(paper==='system' && readingOpen){document.querySelector('.reading-room').dataset.paper=resolvedPaper();syncBrowserChrome()}});
 function turnReadingPage(direction){
-  const pager=document.querySelector('edition-pages foliate-paginator');
-  if(pager){void (direction<0?pager.prev():pager.next());return}
+  const edition=document.querySelector('edition-pages');
+  if(edition){edition.turns.step(direction);return}
   const text=document.querySelector('.text-document');
   if(text && (route==='markdown' || text.dataset.layout==='double' && route!=='pdf')){
     const gap=parseFloat(getComputedStyle(text.firstElementChild).columnGap);

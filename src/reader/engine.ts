@@ -20,6 +20,7 @@ export interface Position {
   index: number;
 }
 export interface ReaderEngine {
+  cancelTurn(): void;
   turn(direction: number): void;
   go(target: string | number, hit?: SearchHit): void;
   clearHighlight(): void;
@@ -33,5 +34,6 @@ export interface EngineProps {
   pages(range: number[]): void;
   position(p: Position): void;
   toggle(): void;
+  turnFailed(e: unknown): void;
   fail(e: unknown): void;
 }
