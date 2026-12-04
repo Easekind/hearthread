@@ -13,6 +13,78 @@ import { loadSearch, searchLimit } from "./search";
 
 GlobalWorkerOptions.workerSrc = worker;
 
+function loadPdf(source: string | Uint8Array) {
+  const resource = (folder: string) =>
+    new URL("/pdf-resources/" + folder + "/", location.href).href;
+  return getDocument({
+    ...(typeof source === "string" ? { url: source } : { data: source }),
+    useWorkerFetch: false,
+    canvasMaxAreaInBytes: 48_000_000,
+    cMapUrl: resource("cmaps"),
+    cMapPacked: true,
+    standardFontDataUrl: resource("standard_fonts"),
+    wasmUrl: resource("wasm"),
+    iccUrl: resource("iccs"),
+    useSystemFonts: true,
+  });
+}
+
+async function pdfAuthors(pdf: PDFDocumentProxy): Promise<string[]> {
+  const { info, metadata } = await pdf.getMetadata();
+  const creators: unknown = metadata?.get("dc:creator");
+  if (Array.isArray(creators)) {
+    const names = creators
+      .filter((name): name is string => typeof name === "string")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    if (names.length) return names;
+  }
+  const author = "Author" in info && info.Author;
+  return typeof author === "string" && author.trim() ? [author.trim()] : [];
+}
+
+async function firstPagePixels(pdf: PDFDocumentProxy) {
+  const page = await pdf.getPage(1);
+  const size = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({
+    scale: Math.min(320 / size.width, 640 / size.height),
+  });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
+  try {
+    await page.render({ canvas, viewport, background: "#fff" }).promise;
+    return canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+
+export async function pdfImportInfo(file: File, needsCover: boolean) {
+  const task = loadPdf(new Uint8Array(await file.arrayBuffer()));
+  try {
+    const pdf = await task.promise;
+    const authors = await pdfAuthors(pdf).catch(() => []);
+    const cover = needsCover
+      ? await firstPagePixels(pdf).catch(() => null)
+      : null;
+    return { authors, cover };
+  } finally {
+    await task.destroy();
+  }
+}
+
+export async function pdfCoverPixels(url: string) {
+  const task = loadPdf(url);
+  try {
+    return await firstPagePixels(await task.promise);
+  } finally {
+    await task.destroy();
+  }
+}
+
 function pageFrame(page: PDFPageProxy, signal: AbortSignal) {
   const { width, height } = page.getViewport({ scale: 1 });
   const data = `<!doctype html><meta name="viewport" content="width=${width},height=${height}"><style>${pageStyle}</style><canvas aria-label="${t("reader.page", { number: page.pageNumber })}"></canvas><div class="textLayer"></div>`;
@@ -150,19 +222,7 @@ async function outlineChapters(pdf: PDFDocumentProxy) {
 
 export async function openPdf(url: string, signal: AbortSignal) {
   signal.throwIfAborted();
-  const resource = (folder: string) =>
-    new URL("/pdf-resources/" + folder + "/", location.href).href;
-  const task = getDocument({
-    url,
-    useWorkerFetch: false,
-    canvasMaxAreaInBytes: 48_000_000,
-    cMapUrl: resource("cmaps"),
-    cMapPacked: true,
-    standardFontDataUrl: resource("standard_fonts"),
-    wasmUrl: resource("wasm"),
-    iccUrl: resource("iccs"),
-    useSystemFonts: true,
-  });
+  const task = loadPdf(url);
   signal.addEventListener(
     "abort",
     () => {

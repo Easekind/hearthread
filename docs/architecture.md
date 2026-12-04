@@ -53,9 +53,13 @@ library/
 
 EPUB 导入复用阅读引擎已解析的清单和 ZIP 中央目录。读取封面条目的本地头后，把数据偏移、压缩长度、原始长度、压缩方式和 MIME 类型记入书目。书架请求封面时，Rust 打开原件、定位到该范围，直接读取存储条目或使用 flate2 解压 DEFLATE 条目。解压输入和输出均限制为 32 MiB，前端释放生成的 Blob URL。支持 JPEG、PNG、WebP 和 GIF，缺少可用图片时显示排版封面。此方案以原件为唯一图片来源，省去每次导入和备份的图片副本。[EPUB 资源解析](../public/foliate/epub.js) · [zip.js 条目读取实现](https://github.com/gildas-lormeau/zip.js/blob/master/lib/core/zip-reader.js) · [封面读取实测](verification/README.md#2026-年-12-月-4-日--epub-封面读取耗时)
 
+导入 Markdown 时用与阅读器相同的 remark-parse 11.0.0 和 remark-gfm 4.0.1 解析文档。首个顶层节点为一级标题时，mdast-util-to-string 4.0.0 提取可见文字作为书名。其他文档按去掉扩展名的文件名命名。书墙和列表共用文字封面，统一使用纯白底色（#FFFFFF）和墨色标题，标题按封面宽度排版，最多三行。封面直接从书目绘制，备份和续读沿用原件。[Markdown 解析器](https://github.com/remarkjs/remark/blob/de740c7d52c0278bbc36d8eac218ab74995c6420/packages/remark-parse/lib/index.js) · [标题文本提取](https://github.com/syntax-tree/mdast-util-to-string/blob/ac06283ba35bb8b6a0065343a4038e5fe91e3c87/lib/index.js)
+
+导入 PDF 时复用 PDF.js 6.5.438 的同一个文档读取署名并绘制首页。缩略图沿用页面旋转和比例，宽度最多 320 像素，高度最多 640 像素。Rust 使用纯 Rust 的 image-webp 0.2.5 将像素编码为 WebP，写入系统应用缓存目录的 `covers/<原件 SHA-256>.webp`。临时文件在同目录原子替换，已有缓存可直接通过原生资源协议加载。缓存缺失或图片无法解码时，书库按需从原件重建，同一原件的并发请求共用一次绘制。原件彻底删除时清理对应缩略图。备份只携带原件和书目，恢复后重新生成封面。无法读取的 PDF 仍显示排版封面。[PDF.js 缩略图实现](https://github.com/mozilla/pdf.js/blob/v6.5.438/web/pdf_thumbnail_view.js) · [WebP 编码器实现](https://github.com/image-rs/image-webp/blob/a82237884975794e69cdeee16226ab0c7be20c6c/src/encoder.rs)
+
 桌面设置从原生适配器读取当前书库路径，通过 Tauri Opener 打开该目录。主窗口的打开路径权限仅覆盖 `$APPDATA/library`。移动端显示应用私有目录。
 
-1. 导入先识别类型。EPUB 读取元数据和封面定位，原生适配器以 2 MiB 分块发送文件。Rust 校验偏移、累计长度和摘要，并在同一文件系统内发布临时文件。
+1. 导入先识别类型。EPUB 读取元数据和封面定位。PDF 使用 PDF.js 6.5.438 的 `getMetadata()` 按原顺序读取 XMP 的 `dc:creator`，没有有效署名时读取文档属性 `Author`。作者缺失或元数据无法读取时，书目作者留空。原生适配器以 2 MiB 分块发送文件。Rust 校验偏移、累计长度和摘要，并在同一文件系统内发布临时文件。[PDF.js 元数据示例](https://github.com/mozilla/pdf.js/blob/master/examples/node/getinfo.mjs)
 2. 所有原件就绪后，书目变更在单个事务中提交。相同内容共享文件。中断发生在索引提交前时，已发布的对象可能暂时没有引用，已提交的书目仍然有效。
 3. `reading_state` 记录每本书的续读位置。EPUB 使用 CFI，PDF 使用页码，Markdown 使用相对正文位置。应用合并密集定位事件，退出阅读时等待最终记录提交。
 4. 每次提交携带上次读取的版本。SQLite 通过条件更新检测过期写入，并回滚整批变更。删除书籍时先记录 8 秒撤销截止时间。到期后，原生存储在写事务内删除书目和阅读位置，检查其原件是否还被其他书籍或自定义字体引用，再清除无引用的文件并提交。若清理中断，待删除记录随事务回滚，应用重试时跳过已移除的文件。重新打开书库会继续处理到期记录。恢复先验证数据库及其引用对象，再把书目、进度和设置合并提交。

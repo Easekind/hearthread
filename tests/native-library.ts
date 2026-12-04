@@ -38,6 +38,15 @@ export async function attachLibrary(page: Page) {
       });
       return;
     }
+    if (request.method() === "GET" && /^[a-f0-9]{64}\.webp$/.test(command)) {
+      const bytes = await readFile(
+        path.join(root, "cache", "covers", command),
+      ).catch(() => null);
+      await route.fulfill(
+        bytes ? { body: bytes, contentType: "image/webp" } : { status: 404 },
+      );
+      return;
+    }
     const binary =
       request.headers()["content-type"] === "application/octet-stream";
     const job = queue.then(async () => {
@@ -47,6 +56,9 @@ export async function attachLibrary(page: Page) {
           await writeFile(path.join(root, input), request.postDataBuffer()!);
         const args = binary
           ? {
+              digest: request.headers()["x-digest"],
+              width: Number(request.headers()["x-width"]),
+              height: Number(request.headers()["x-height"]),
               id: Number(request.headers()["x-upload"]),
               offset: Number(request.headers()["x-offset"]),
             }

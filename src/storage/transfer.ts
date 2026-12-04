@@ -55,6 +55,7 @@ async function prepareBooks(pending: File[], folder: string) {
   for (const file of pending) {
     const type = format(file.name);
     if (!type || !file.size) throw new Error(t("error.importFormat"));
+    const authorSeparator = catalog.get().prefs.locale === "en" ? ", " : "、";
     let title = file.name.replace(/\.[^.]+$/, ""),
       author = "",
       cover: EpubCover | undefined;
@@ -67,17 +68,29 @@ async function prepareBooks(pending: File[], folder: string) {
           .flat()
           .map((a) => (typeof a === "string" ? a : localizedText(a.name)))
           .filter(Boolean)
-          .join(catalog.get().prefs.locale === "en" ? ", " : "、");
+          .join(authorSeparator);
         cover = await locateCover(file, book);
       } finally {
         book.destroy?.();
       }
+    } else if (type === "MD") {
+      const { markdownTitle } = await import("./markdownTitle");
+      title = markdownTitle(await file.text()) || title;
     } else if (type === "PDF") {
       const signature = await file.slice(0, 1024).text();
       if (!signature.includes("%PDF-"))
         throw new Error(t("error.pdfHeader", { name: file.name }));
     }
     const key = await files.put(file);
+    if (type === "PDF") {
+      const { pdfImportInfo } = await import("../reader/pdf");
+      const cached = await files.pdfCoverUrl(key).catch(() => null);
+      // A password or an unavailable thumbnail must not block import.
+      const info = await pdfImportInfo(file, !cached).catch(() => null);
+      author = info?.authors.join(authorSeparator) ?? "";
+      if (info?.cover)
+        await files.savePdfCover(key, info.cover).catch(() => {});
+    }
     entries.push({
       id: key,
       object: key,

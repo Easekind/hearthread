@@ -19,6 +19,7 @@ import { Slider } from "./slider";
 export { Button } from "./button";
 import icons from "./icons.json";
 import { files } from "../storage/files";
+import { pdfCoverUrl } from "../storage/pdfCover";
 import wordmark from "./wordmark.svg?raw";
 import jackets from "../library/jackets.json";
 import type { Book, Preferences, Theme } from "../model";
@@ -61,6 +62,16 @@ export function Brand({ mobile = false }: { mobile?: boolean }) {
     </>
   );
 }
+async function objectUrl(key: string, coverType?: string) {
+  if (coverType === "application/pdf") {
+    return { url: await pdfCoverUrl(key), release() {} };
+  }
+  if (!coverType) return files.url(key);
+  const bytes = await files.coverBytes(key);
+  const url = URL.createObjectURL(new Blob([bytes], { type: coverType }));
+  return { url, release: () => URL.revokeObjectURL(url) };
+}
+
 export function useObjectUrl(key?: string, coverType?: string) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -68,15 +79,7 @@ export function useObjectUrl(key?: string, coverType?: string) {
     if (!key) return;
     let active = true,
       release: (() => void) | undefined;
-    const handle = coverType
-      ? files.coverBytes(key).then((bytes) => {
-          const url = URL.createObjectURL(
-            new Blob([bytes], { type: coverType }),
-          );
-          return { url, release: () => URL.revokeObjectURL(url) };
-        })
-      : files.url(key);
-    handle
+    objectUrl(key, coverType)
       .then((s) => {
         if (active) {
           release = s.release;
@@ -93,9 +96,21 @@ export function useObjectUrl(key?: string, coverType?: string) {
 }
 export function Cover({ book }: { book: Book }) {
   const image = useObjectUrl(
-    book.cover ? book.id : undefined,
-    book.cover?.mediaType,
+    book.type === "PDF" ? book.object : book.cover && book.id,
+    book.type === "PDF" ? "application/pdf" : book.cover?.mediaType,
   );
+  if (book.type === "MD" && book.object) {
+    return (
+      <div className="book-cover markdown-cover" aria-hidden="true">
+        <div className="markdown-jacket">
+          <span className="markdown-jacket-title" dir="auto">
+            {book.title}
+          </span>
+        </div>
+        <span className="jacket-binding" />
+      </div>
+    );
+  }
   const svg = Object.hasOwn(jackets, book.style)
     ? jackets[book.style as keyof typeof jackets]
     : null;

@@ -67,6 +67,13 @@ execFileSync("bun", [
   "--banner=/* Foliate paginator · MIT · see ../../../public/foliate/LICENSE */",
   "--outfile=docs/design/v0.1/publication-paginator.js",
 ]);
+execFileSync("bun", [
+  "build",
+  "scripts/design-markdown.ts",
+  "--format=iife",
+  "--minify",
+  "--outfile=docs/design/v0.1/markdown-edition.js",
+]);
 for (const book of books.filter((book) => book.type === "EPUB")) {
   const name = "public/samples/" + book.style;
   const escape = evaluate("esc");

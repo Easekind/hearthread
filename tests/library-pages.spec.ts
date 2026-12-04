@@ -67,7 +67,7 @@ test("wall scrolls in database pages and the table queries individual pages", as
     releaseQuery();
   }
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("Notebook 01");
+  await expect(rows).toContainText("Entry 0");
   await expect(page.locator(".library-pagination")).toHaveCount(0);
 });
 

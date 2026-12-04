@@ -975,3 +975,8 @@ html[data-input=pointer] .library-popup button:focus {outline:none}
 .shelf-scroll:has(.book-wall) {padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 .shelf-scroll thead {position:sticky;top:0;z-index:1;background:var(--color-paper)}
 .library-pagination {padding-bottom:max(1rem,env(safe-area-inset-bottom))}
+
+.book-cover.markdown-cover {container-type:inline-size;background:#fff;color:var(--page-ink)}
+.markdown-jacket {position:absolute;inset:0;text-align:start;padding:24% 10% 0 15%;white-space:normal}
+.markdown-jacket::after {content:"";position:absolute;inset:auto 10% 12% 15%;border-bottom:1px solid currentColor;opacity:.45}
+.markdown-jacket-title {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;font:500 16cqw/1.22 var(--font-reading);letter-spacing:-.025em}

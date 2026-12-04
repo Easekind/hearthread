@@ -192,7 +192,7 @@ test("move a book into an inline-created and renamed destination", async ({
     .click();
   await page.locator("#collection-filter").click();
   await page.getByRole("menuitemradio", { name: "reading" }).click();
-  await expect(page.locator(".wall-title")).toHaveText("journal");
+  await expect(page.locator(".wall-title")).toHaveText("notes");
 });
 
 test("删除其他分类保留导入目标，删除当前分类后可直接导入", async ({ page }) => {

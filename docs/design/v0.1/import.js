@@ -31,9 +31,9 @@ function importModal() {
       const type = ['epub','pdf','md','markdown'].includes(ext) ? (ext === 'markdown' ? 'MD' : ext.toUpperCase()) : '';
       const title = file.name.replace(/\.[^.]+$/, '').trim() || file.name;
       const key = title.toLowerCase();
-      const exists = books.some(b=>!b.deleted && b.type===type && b.title.toLowerCase()===key);
+      const exists = books.some(b=>!b.deleted && b.type===type && (b.importPreview ? b.en : b.title).toLowerCase()===key);
       if (queue.some(f=>f.name===file.name)) continue;
-      queue.push({name:file.name,title,type,size:file.size,issue:!type || !file.name.includes('.')?'格式不支持':exists?'书库中已有':''});
+      queue.push({source:file,name:file.name,title,type,size:file.size,issue:!type || !file.name.includes('.')?'格式不支持':exists?'书库中已有':''});
     }
     // Two filename extensions can represent the same Markdown book.
     const seen = new Set();
@@ -58,14 +58,19 @@ function importModal() {
     stage([]);
     (review.querySelectorAll('button')[Math.min(index,queue.length-1)]||choose).focus({preventScroll:true});
   };
-  confirm.onclick = () => {
+  confirm.onclick = async () => {
+    confirm.disabled = true;
     const target = panel.querySelector('#import-folder').value;
     const ready = queue.filter(file=>!file.issue);
+    const additions = [];
     let id = Math.max(0,...books.map(b=>b.id));
     for (const file of ready) {
-      books.push({id:++id,title:file.title,en:file.title,author:'',type:file.type,folder:target,
+      const title=file.type==='MD' ? EditionMarkdown.title(await file.source.text()) || file.title : file.title;
+      additions.push({id:++id,title,en:file.title,author:'',type:file.type,folder:target,
         progress:0,chapter:'书目预览',style:'imported',pinned:false,size:Math.ceil(file.size/1024)+' KB',lastReadOrder:0,importPreview:true});
     }
+    if (!panel.isConnected) return;
+    books.push(...additions);
     closeModal();
     folderFilter=target; filter='all'; query=''; sort='added'; selected.clear();
     render();
