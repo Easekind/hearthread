@@ -1,7 +1,8 @@
 import { t } from "../i18n";
 import { files } from "./files";
 import { catalog, original, update } from "./catalog";
-import type { Book, Format } from "../model";
+import { locateCover } from "./epubCover";
+import type { Book, Format, EpubCover } from "../model";
 function localizedText(value: unknown): string {
   if (typeof value === "string") return value;
   if (!value || typeof value !== "object") return "";
@@ -49,14 +50,14 @@ export async function pickDesktopBooks(): Promise<File[]> {
   }
   return selected;
 }
-export async function importBooks(pending: File[], folder: string) {
+async function prepareBooks(pending: File[], folder: string) {
   const entries: Book[] = [];
   for (const file of pending) {
     const type = format(file.name);
     if (!type || !file.size) throw new Error(t("error.importFormat"));
     let title = file.name.replace(/\.[^.]+$/, ""),
       author = "",
-      cover: string | undefined;
+      cover: EpubCover | undefined;
     if (type === "EPUB") {
       const { openEpub } = await import("../reader/foliate");
       const book = await openEpub(file);
@@ -67,14 +68,7 @@ export async function importBooks(pending: File[], folder: string) {
           .map((a) => (typeof a === "string" ? a : localizedText(a.name)))
           .filter(Boolean)
           .join(catalog.get().prefs.locale === "en" ? ", " : "、");
-        const image = await book.getCover?.();
-        if (
-          image &&
-          ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
-            image.type,
-          )
-        )
-          cover = await files.put(image);
+        cover = await locateCover(file, book);
       } finally {
         book.destroy?.();
       }
@@ -106,17 +100,24 @@ export async function importBooks(pending: File[], folder: string) {
       pinned: false,
     });
   }
+  return entries;
+}
+export async function importBooks(pending: File[], folder: string) {
   let added = 0;
-  await update((s) => {
-    const books = new Map(s.books.map((b) => [b.id, b]));
-    for (const entry of entries) {
-      const old = books.get(entry.id);
-      if (old && !old.deleted) continue;
-      books.set(entry.id, { ...old, ...entry, deleted: false });
-      added++;
-    }
-    return { books: [...books.values()] };
-  });
+  const entries = await prepareBooks(pending, folder);
+  await update(
+    (s) => {
+      const books = new Map(s.books.map((b) => [b.id, b]));
+      for (const entry of entries) {
+        const old = books.get(entry.id);
+        if (old && old.deleteAfter === undefined) continue;
+        books.set(entry.id, entry);
+        added++;
+      }
+      return { books: [...books.values()] };
+    },
+    { ids: entries.map((book) => book.id) },
+  );
   return added;
 }
 export async function saveFile(name: string, blob: Blob) {

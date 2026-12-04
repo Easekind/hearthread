@@ -3,9 +3,14 @@ import { t } from "../i18n";
 export type Notify = (
   message: string,
   undo?: () => void | Promise<void>,
+  deadline?: number,
 ) => void;
 
-export type Notice = { text: string; undo?: () => void | Promise<void> };
+export type Notice = {
+  text: string;
+  deadline?: number;
+  undo?: () => void | Promise<void>;
+};
 
 export function Toast({
   notice,
@@ -19,6 +24,13 @@ export function Toast({
   const element = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!notice) return;
+    if (notice.deadline !== undefined) {
+      const timer = setTimeout(
+        dismiss,
+        Math.max(0, notice.deadline - Date.now()),
+      );
+      return () => clearTimeout(timer);
+    }
     let timer: ReturnType<typeof setTimeout>;
     let remaining = notice.undo ? 8000 : 4500,
       start = 0;

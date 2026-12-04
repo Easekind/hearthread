@@ -22,20 +22,23 @@ export const test = base.extend({
 export const sampleTest = test.extend({
   page: async ({ page }, use) => {
     await page.goto("/");
-    const changes = [
-      ...sampleBooks.map((book) => ({
-        key: "books/" + book.id,
-        value: JSON.stringify(book),
-        expected: 0,
-      })),
-      { key: "folders", value: JSON.stringify(sampleFolders), expected: 0 },
-    ];
     await page.evaluate(
-      (changes) =>
-        Reflect.get(window, "__TAURI_INTERNALS__").invoke("commit", {
-          changes,
-        }),
-      changes,
+      async ({ books, folders }) => {
+        const ipc = Reflect.get(window, "__TAURI_INTERNALS__").invoke;
+        const { prefs, version } = await ipc("library_overview");
+        await ipc("commit", {
+          batch: {
+            config: { prefs, version, folders },
+            books: books.map((book) => ({ book, expected: 0 })),
+            reading: books.map((book) => ({
+              id: book.id,
+              reading: book,
+              expected: 0,
+            })),
+          },
+        });
+      },
+      { books: sampleBooks, folders: sampleFolders },
     );
     await page.goto("about:blank");
     await use(page);

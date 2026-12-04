@@ -19,13 +19,23 @@ fn call(library: &store::Library, request: Value) -> Result<Value, String> {
         fs::read(library.root.join(name)).map_err(|e| e.to_string())
     };
     Ok(match request["cmd"].as_str().ok_or("missing command")? {
-        "catalog" => json!(library.records()?),
+        "library_overview" => json!(library.overview()?),
+        "select_books" => json!(library.select_books(
+            serde_json::from_value(args["selection"].clone()).map_err(|e| e.to_string())?
+        )?),
+        "query_books" => json!(library.query_books(
+            serde_json::from_value(args["query"].clone()).map_err(|e| e.to_string())?
+        )?),
+        "cover_bytes" => json!(library.cover_bytes(args["id"].as_str().ok_or("missing id")?)?),
         "catalog_snapshot" => json!(library.snapshot()?),
-        "snapshot_records" => json!(library.snapshot_records(&input()?)?),
+        "inspect_snapshot" => json!(library.inspect_snapshot(&input()?)?),
         "commit" => {
-            library.commit(
-                serde_json::from_value(args["changes"].clone()).map_err(|e| e.to_string())?,
-            )?;
+            json!(library.commit(
+                serde_json::from_value(args["batch"].clone()).map_err(|e| e.to_string())?
+            )?)
+        }
+        "purge_deleted" => {
+            library.purge_deleted(number("now")? as i64)?;
             Value::Null
         }
         "begin_object" => json!(library.begin(number("size")?)?),

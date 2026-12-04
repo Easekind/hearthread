@@ -1,4 +1,5 @@
 import { sampleTest, test, expect } from "./chinese-library";
+import { sampleBooks } from "./fixtures/sample-catalog";
 import { columnCount } from "./reader-surface";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
@@ -15,6 +16,8 @@ for (const [width, height] of [
     : [
         "empty",
         "library",
+        "delete-hint",
+        "pagination",
         "settings",
         "language",
         "licenses",
@@ -25,7 +28,9 @@ for (const [width, height] of [
         "toolbar",
         "search",
       ]) {
-    const scenario = surface === "empty" ? test : sampleTest;
+    const scenario = ["empty", "pagination"].includes(surface)
+      ? test
+      : sampleTest;
     scenario(surface + " pixels " + width, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -64,10 +69,74 @@ for (const [width, height] of [
               ? "settings"
               : ["spread", "toolbar", "search"].includes(surface)
                 ? "read-1"
-                : surface === "empty"
+                : ["empty", "delete-hint", "pagination"].includes(surface)
                   ? "library"
                   : surface),
         );
+        if (surface === "library") {
+          if (name === "edition") {
+            await page.evaluate(
+              "books.find(b=>b.id===1).progress=0.179;render()",
+            );
+          } else {
+            await page.evaluate(async () => {
+              const ipc = Reflect.get(window, "__TAURI_INTERNALS__").invoke;
+              const [book] = await ipc("select_books", {
+                selection: { ids: ["1"] },
+              });
+              await ipc("commit", {
+                batch: {
+                  reading: [
+                    {
+                      id: book.id,
+                      expected: book.readingVersion,
+                      reading: { ...book, progress: 0.179 },
+                    },
+                  ],
+                },
+              });
+            });
+            await page.reload();
+          }
+          await expect(
+            page.locator('[data-wall-id="1"] .wall-meta'),
+          ).toContainText("0.2%");
+        }
+        if (surface === "pagination") {
+          if (name === "edition") {
+            await page.evaluate(
+              `books=Array.from({length:27},(_,i)=>({...originalBooks[0],id:i+100})); render()`,
+            );
+          } else {
+            await page.evaluate(async (sample) => {
+              const books = Array.from({ length: 27 }, (_, i) => ({
+                book: { ...sample, folder: "", id: String(i + 100) },
+                expected: 0,
+              }));
+              await Reflect.get(window, "__TAURI_INTERNALS__").invoke(
+                "commit",
+                { batch: { books } },
+              );
+            }, sampleBooks[0]);
+            await page.reload();
+          }
+          await page.getByRole("button", { name: "列表", exact: true }).click();
+          await page
+            .getByRole("button", { name: "下一页", exact: true })
+            .click();
+          await expect(page.locator(".list-view tbody tr")).toHaveCount(3);
+          await page.mouse.move(0, 0);
+        }
+        if (surface === "delete-hint") {
+          await page
+            .getByRole("button", { name: "瓦尔登湖（节选） 的更多操作" })
+            .click();
+          await page
+            .getByRole("menuitem", { name: "删除", exact: true })
+            .click();
+          await expect(page.getByRole("dialog")).toContainText("8 秒内撤销");
+          await page.mouse.move(0, 0);
+        }
         if (surface === "toolbar" || surface === "search") {
           await page.locator(".reading-layer").focus();
           await page.keyboard.press("Enter");
@@ -193,15 +262,21 @@ for (const [width, height] of [
           ).toBe(true);
         }
         const target =
-          surface === "typography"
-            ? ".type-specimen"
-            : ["settings", "language", "storage", "licenses"].includes(surface)
-              ? ".preferences"
-              : surface === "empty"
-                ? ".library-empty"
-                : surface === "library"
-                  ? ".wall-select"
-                  : "foliate-paginator iframe";
+          surface === "pagination"
+            ? ".library-pagination"
+            : surface === "typography"
+              ? ".type-specimen"
+              : ["settings", "language", "storage", "licenses"].includes(
+                    surface,
+                  )
+                ? ".preferences"
+                : surface === "empty"
+                  ? ".library-empty"
+                  : surface === "library"
+                    ? ".wall-select"
+                    : surface === "delete-hint"
+                      ? ".library-dialog"
+                      : "foliate-paginator iframe";
         await expect(page.locator(target).first()).toBeVisible();
         await page.waitForLoadState("networkidle");
         await page.evaluate(async () => {
@@ -210,19 +285,23 @@ for (const [width, height] of [
           await new Promise(requestAnimationFrame);
         });
         const capture =
-          surface === "typography"
-            ? page.locator(".type-specimen")
-            : surface === "storage"
-              ? page.locator(".pref-group").first()
-              : surface === "search"
-                ? page.locator(".panel-search")
-                : surface === "toolbar"
-                  ? page.locator(".room-dock")
-                  : surface === "licenses"
-                    ? page.locator(".license-dialog")
-                    : surface === "language"
-                      ? page.locator(".pref-group")
-                      : page;
+          surface === "pagination"
+            ? page.locator(".library-pagination")
+            : surface === "typography"
+              ? page.locator(".type-specimen")
+              : surface === "storage"
+                ? page.locator(".pref-group").first()
+                : surface === "search"
+                  ? page.locator(".panel-search")
+                  : surface === "toolbar"
+                    ? page.locator(".room-dock")
+                    : surface === "licenses"
+                      ? page.locator(".license-dialog")
+                      : surface === "language"
+                        ? page.locator(".pref-group")
+                        : surface === "delete-hint"
+                          ? page.locator(".dialog-note")
+                          : page;
         const buffer = await capture.screenshot({
           path: info.outputPath(name + ".png"),
           animations: "disabled",

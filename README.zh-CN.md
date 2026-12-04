@@ -30,7 +30,7 @@ bun run tauri dev
 
 安装依赖后，Git 会在每次提交前运行 `bun run check`，检查整个工作区。Oxfmt 校验格式，Oxlint 检查代码，tsrs 检查应用和 Playwright 测试的类型，随后运行 `cargo fmt --check` 和当前平台的 `cargo check --all-targets`。缺少 rustfmt 时运行 `rustup component add rustfmt`。需要修复格式时，运行 `bun run fmt` 和 `cargo fmt --manifest-path src-tauri/Cargo.toml`。
 
-原生应用把 SQLite 数据库和原文件存放在应用数据目录。整库备份 ZIP 包含可独立打开的 `catalog.sqlite3` 快照，以及 `objects/` 下的书籍、封面和字体。在另一台设备的「设置 → 本地存储」中选择该 ZIP 即可恢复。
+原生应用把 SQLite 数据库和原文件存放在应用数据目录。整库备份 ZIP 包含可独立打开的 `library.sqlite3` 快照，以及 `objects/` 下的书籍原件和字体。在另一台设备的「设置 → 本地存储」中选择该 ZIP 即可恢复。
 
 | 构建目标                      | 命令                                                         |
 | ----------------------------- | ------------------------------------------------------------ |

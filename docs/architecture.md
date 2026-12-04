@@ -37,23 +37,29 @@ Markdown 用 react-markdown 10.1.0 和 remark-gfm 4.0.1 将原文转成内存中
 
 ## 读写路径
 
-`src/storage/files.ts` 定义与位置无关的 `LibraryFiles`。应用通过 `put` 提交不可变内容并取得 SHA-256 键，通过 `url` 获取有释放方法的读取句柄；`records` 和 `commit` 管理带修订号的记录。书目、备份与阅读位置只持有逻辑键。书库读写通过 Tauri IPC 调用 Rust。
+`LibraryFiles` 通过 Tauri IPC 读写本地书库。书目和阅读位置各有独立修订号，SQLite 通过外键和事务保证书籍删除、批量编辑和续读写入的一致性。
 
 ```text
 library/
-  catalog.sqlite3        书目、分类、读者设置、定位记录
-  objects/<sha256>       原文件、导入的封面与字体
+  library.sqlite3        书目、阅读位置、全局配置
+  objects/<sha256>       原文件与导入字体
 ```
+
+`books` 保存书名、作者、分类、格式、原件摘要和封面定位，`reading_state` 以书籍 ID 为主键并引用书目，保存最近阅读时间、进度和原文位置。`library_config` 固定一行，保存全局偏好、有序分类名及其修订号。分类改名或撤销可与成员更新一起提交。自定义字体引用与书目进入同一份 SQLite 快照。新库使用 `library.sqlite3`，旧版数据库和 ZIP 不参与初始化。
+
+书墙和列表按每页 24 本查询。SQLite 在同一读事务内计算筛选总数，并通过 `ORDER BY … LIMIT … OFFSET …` 返回请求的页。排序以书籍 ID 消除相同排序值的歧义。书墙在接近底部时追加下一页，列表在翻页时替换当前页。书名使用 ICU4X 的中文和英文排序规则。搜索匹配统一空白并转换小写的书名、作者及原名。阅读器深链按 ID 单独查询。[SQLite 分页测试](https://github.com/sqlite/sqlite/blob/master/test/limit.test) · [rusqlite 事务实现](https://github.com/rusqlite/rusqlite/blob/43326c07c018323d9c0ed0b7cd68c35f5b9a3c28/src/transaction.rs) · [ICU4X 2.4.1 排序实现](https://github.com/unicode-org/icu4x/tree/3d5634b4091910082a0ef19ac96e47a65cb10a85/components/collator)
+
+EPUB 导入复用阅读引擎已解析的清单和 ZIP 中央目录。读取封面条目的本地头后，把数据偏移、压缩长度、原始长度、压缩方式和 MIME 类型记入书目。书架请求封面时，Rust 打开原件、定位到该范围，直接读取存储条目或使用 flate2 解压 DEFLATE 条目。解压输入和输出均限制为 32 MiB，前端释放生成的 Blob URL。支持 JPEG、PNG、WebP 和 GIF，缺少可用图片时显示排版封面。此方案以原件为唯一图片来源，省去每次导入和备份的图片副本。[EPUB 资源解析](../public/foliate/epub.js) · [zip.js 条目读取实现](https://github.com/gildas-lormeau/zip.js/blob/master/lib/core/zip-reader.js) · [封面读取实测](verification/README.md#2026-年-12-月-4-日--epub-封面读取耗时)
 
 桌面设置从原生适配器读取当前书库路径，通过 Tauri Opener 打开该目录。主窗口的打开路径权限仅覆盖 `$APPDATA/library`。移动端显示应用私有目录。
 
-1. 导入先识别类型。EPUB 读取元数据和封面，原生适配器以 2 MiB 分块发送文件。Rust 校验偏移、累计长度和摘要，并在同一文件系统内发布临时文件。
+1. 导入先识别类型。EPUB 读取元数据和封面定位，原生适配器以 2 MiB 分块发送文件。Rust 校验偏移、累计长度和摘要，并在同一文件系统内发布临时文件。
 2. 所有原件就绪后，书目变更在单个事务中提交。相同内容共享文件。中断发生在索引提交前时，已发布的对象可能暂时没有引用，已提交的书目仍然有效。
-3. `books/<id>` 存共享书目，`profiles/local/reading/<id>` 和 `profiles/local/settings` 存个人状态。EPUB 使用 CFI，PDF 使用页码，Markdown 使用相对正文位置。应用合并密集定位事件，退出阅读时等待最终记录提交。
-4. 每次提交携带上次读取的版本。SQLite 通过条件更新检测过期写入，并回滚整批变更。软删除保留可撤销记录。恢复先验证数据库及其引用对象，再把书目、进度和设置合并提交。
+3. `reading_state` 记录每本书的续读位置。EPUB 使用 CFI，PDF 使用页码，Markdown 使用相对正文位置。应用合并密集定位事件，退出阅读时等待最终记录提交。
+4. 每次提交携带上次读取的版本。SQLite 通过条件更新检测过期写入，并回滚整批变更。删除书籍时先记录 8 秒撤销截止时间。到期后，原生存储在写事务内删除书目和阅读位置，检查其原件是否还被其他书籍或自定义字体引用，再清除无引用的文件并提交。若清理中断，待删除记录随事务回滚，应用重试时跳过已移除的文件。重新打开书库会继续处理到期记录。恢复先验证数据库及其引用对象，再把书目、进度和设置合并提交。
 5. 可通过同一接口扩展远端适配器。S3 版本需要定义读者身份、索引发布、并发冲突策略、离线重试与删除回收。当前 SQLite 文件及其活动 WAL 由本地进程管理，整库备份提供一致的跨设备传输入口。
 
-整库导出通过 SQLite 的 `VACUUM INTO` 生成独立的 `catalog.sqlite3`，其中包含导出时已提交到 WAL 的记录。ZIP 同时保存该快照引用的 `objects/<sha256>` 原件、封面与字体。恢复时以只读方式检查 SQLite 应用标识、架构版本和完整性，再按书籍标识合并。单本导出保留原文件名，多选导出把原件放入 ZIP。[SQLite 快照语义](https://sqlite.org/lang_vacuum.html#vacuuminto) · [rusqlite 0.43.0 的在线备份说明](https://github.com/rusqlite/rusqlite/blob/43326c07c018323d9c0ed0b7cd68c35f5b9a3c28/src/backup.rs)
+整库导出通过 SQLite 的 `VACUUM INTO` 生成独立的 `library.sqlite3`，其中包含导出时已提交到 WAL 的记录。导出时先从快照副本中移除待删除书籍及其阅读位置。ZIP 同时保存该快照引用的 `objects/<sha256>` 原件与字体。恢复时以只读方式检查 SQLite 应用标识、架构版本和完整性，再按书籍标识合并。单本导出保留原文件名，多选导出把原件放入 ZIP。[SQLite 快照语义](https://sqlite.org/lang_vacuum.html#vacuuminto) · [rusqlite 0.43.0 的在线备份说明](https://github.com/rusqlite/rusqlite/blob/43326c07c018323d9c0ed0b7cd68c35f5b9a3c28/src/backup.rs)
 
 ## 界面来源与维护
 

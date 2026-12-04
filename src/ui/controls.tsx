@@ -61,15 +61,22 @@ export function Brand({ mobile = false }: { mobile?: boolean }) {
     </>
   );
 }
-export function useObjectUrl(key?: string) {
+export function useObjectUrl(key?: string, coverType?: string) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     setUrl("");
     if (!key) return;
     let active = true,
       release: (() => void) | undefined;
-    files
-      .url(key)
+    const handle = coverType
+      ? files.coverBytes(key).then((bytes) => {
+          const url = URL.createObjectURL(
+            new Blob([bytes], { type: coverType }),
+          );
+          return { url, release: () => URL.revokeObjectURL(url) };
+        })
+      : files.url(key);
+    handle
       .then((s) => {
         if (active) {
           release = s.release;
@@ -81,11 +88,14 @@ export function useObjectUrl(key?: string) {
       active = false;
       release?.();
     };
-  }, [key]);
+  }, [key, coverType]);
   return url;
 }
 export function Cover({ book }: { book: Book }) {
-  const image = useObjectUrl(book.cover);
+  const image = useObjectUrl(
+    book.cover ? book.id : undefined,
+    book.cover?.mediaType,
+  );
   const svg = Object.hasOwn(jackets, book.style)
     ? jackets[book.style as keyof typeof jackets]
     : null;

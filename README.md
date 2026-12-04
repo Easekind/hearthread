@@ -30,7 +30,7 @@ bun run tauri dev
 
 Installing dependencies activates the Git pre-commit hook. Each commit runs `bun run check` across the working tree. It checks formatting with Oxfmt, lints with Oxlint, type-checks the app and Playwright tests with tsrs, then runs `cargo fmt --check` and `cargo check --all-targets` for the host platform. Install rustfmt with `rustup component add rustfmt` if needed. To fix formatting, run `bun run fmt` and `cargo fmt --manifest-path src-tauri/Cargo.toml`.
 
-The native app stores its SQLite catalog and original files in the application data directory. A library backup ZIP contains a standalone `catalog.sqlite3` snapshot and the referenced books, covers, and fonts under `objects/`. Restore the ZIP from Local storage on another device.
+The native app stores its SQLite catalog and original files in the application data directory. A library backup ZIP contains a standalone `library.sqlite3` snapshot and the referenced original books and fonts under `objects/`. Restore the ZIP from Local storage on another device.
 
 | Build target                   | Command                                                      |
 | ------------------------------ | ------------------------------------------------------------ |

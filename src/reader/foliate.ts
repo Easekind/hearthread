@@ -24,7 +24,17 @@ export interface Publication {
   };
   sections: Section[];
   toc?: Toc[];
-  getCover?(): Promise<Blob | null>;
+  resources?: { cover?: { href: string; mediaType: string } };
+  entries?: Map<
+    string,
+    {
+      offset: number;
+      compressedSize: number;
+      uncompressedSize: number;
+      compressionMethod: number;
+      encrypted: boolean;
+    }
+  >;
   destroy?(): void;
   resolveHref?(
     href: string,

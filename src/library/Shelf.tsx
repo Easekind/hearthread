@@ -1,13 +1,16 @@
 import { t } from "../i18n";
 import { CollectionPicker } from "./CollectionPicker";
-import { chapterLabel } from "./labels";
-import { useState } from "react";
+import { chapterLabel, readingPercent } from "./labels";
+import { useShelfPage, pageSize } from "./useShelfPage";
+import { files } from "../storage/files";
+import { useEffect, useRef, useState } from "react";
 import type { Book, Catalog } from "../model";
 import { Cover, Icon, Menu, Select, Tool } from "../ui/controls";
 import { patchPrefs } from "../storage/catalog";
 export type Action = "import" | "rename" | "move" | "delete" | "export";
 export interface ShelfProps {
-  data: Catalog;
+  data: Pick<Catalog, "prefs" | "folders"> & { revision: number };
+  enabled: boolean;
   query: string;
   clear: () => void;
   folder: string;
@@ -19,6 +22,7 @@ export interface ShelfProps {
 }
 export function Shelf({
   data,
+  enabled,
   query,
   clear,
   folder,
@@ -30,35 +34,61 @@ export function Shelf({
 }: ShelfProps) {
   const [selected, setSelected] = useState(""),
     [batch, setBatch] = useState(false),
-    [checked, check] = useState<string[]>([]);
+    [checked, check] = useState<Book[]>([]);
   const { prefs } = data;
   const sorts = {
     recent: t("sort.recent"),
     added: t("sort.added"),
     title: t("sort.title"),
   };
-  const items = data.books
-    .filter(
-      (b) =>
-        !b.deleted &&
-        (!folder || b.folder === folder) &&
-        [b.title, b.en, b.author].some((t) =>
-          t
-            .replace(/\s+/g, " ")
-            .toLowerCase()
-            .includes(query.trim().toLowerCase()),
-        ),
-    )
-    .sort((a, b) =>
-      prefs.sort === "recent"
-        ? b.readAt - a.readAt || a.added - b.added
-        : prefs.sort === "added"
-          ? b.added - a.added
-          : a.title.localeCompare(b.title, prefs.locale),
+  const list = prefs.view === "list" || batch;
+  const { items, total, page, setPage, marker, error, loading, reload } =
+    useShelfPage(
+      { folder, search: query, sort: prefs.sort, locale: prefs.locale },
+      list,
+      data.revision,
+      enabled,
     );
-  const current = items.find((b) => b.id === selected) ?? items[0],
-    list = prefs.view === "list" || batch;
+  const selectionKey = JSON.stringify([query, folder, batch, list]);
+  const [previousSelection, setPreviousSelection] = useState(selectionKey);
+  if (previousSelection !== selectionKey) {
+    setPreviousSelection(selectionKey);
+    check([]);
+  }
+  const checkedRef = useRef(checked);
+  checkedRef.current = checked;
+  useEffect(() => {
+    const ids = checkedRef.current.map((book) => book.id);
+    if (!ids.length) return;
+    let live = true;
+    files
+      .select({ ids })
+      .then((rows) => {
+        if (!live) return;
+        const matches = new Map(
+          rows
+            .filter((b) => !b.deleteAfter && (!folder || b.folder === folder))
+            .map((b) => [b.id, b]),
+        );
+        const requested = new Set(ids);
+        check((previous) =>
+          previous.flatMap((b) =>
+            requested.has(b.id) ? (matches.get(b.id) ?? []) : b,
+          ),
+        );
+      })
+      .catch((error) =>
+        window.dispatchEvent(
+          new CustomEvent("storage-error", { detail: String(error) }),
+        ),
+      );
+    return () => {
+      live = false;
+    };
+  }, [data.revision, folder]);
+  const current = items.find((b) => b.id === selected) ?? items[0];
   const chapter = current && chapterLabel(current);
+  const percent = current && readingPercent(current);
   function step(delta: number) {
     if (items.length)
       setSelected(
@@ -66,10 +96,15 @@ export function Shelf({
           .id,
       );
   }
-  const selectedBooks = items.filter((b) => checked.includes(b.id));
-  function toggle(id: string) {
+  const selectedBooks = checked;
+  const ids = new Set(checked.map((book) => book.id));
+  const pageSelected =
+    items.length > 0 && items.every((book) => ids.has(book.id));
+  function toggle(book: Book) {
     check((prior) =>
-      prior.includes(id) ? prior.filter((i) => i !== id) : [...prior, id],
+      prior.some((b) => b.id === book.id)
+        ? prior.filter((b) => b.id !== book.id)
+        : [...prior, book],
     );
   }
   function menu(b: Book) {
@@ -111,7 +146,7 @@ export function Shelf({
       <header className="studio-heading">
         <div className="heading-name">
           <h1>{query ? t("library.results") : t("library.heading")}</h1>
-          <span>{t("library.count", { count: items.length })}</span>
+          <span>{t("library.count", { count: total })}</span>
         </div>
         <div className="view-switch" aria-label={t("library.view")}>
           {(["grid", "list"] as const).map((v) => (
@@ -177,16 +212,18 @@ export function Shelf({
             <button
               disabled={!items.length}
               onClick={() =>
-                check(
-                  selectedBooks.length === items.length
-                    ? []
-                    : items.map((b) => b.id),
+                check((prior) =>
+                  pageSelected
+                    ? prior.filter(
+                        (b) => !items.some((item) => item.id === b.id),
+                      )
+                    : [...prior, ...items.filter((b) => !ids.has(b.id))],
                 )
               }
             >
-              {items.length > 0 && selectedBooks.length === items.length
-                ? t("selection.clear")
-                : t("selection.all")}
+              {total > pageSize
+                ? t(pageSelected ? "selection.clearPage" : "selection.page")
+                : t(pageSelected ? "selection.clear" : "selection.all")}
             </button>
             <span>{t("selection.count", { count: selectedBooks.length })}</span>
           </div>
@@ -213,7 +250,14 @@ export function Shelf({
           </button>
         </section>
       )}
-      {!items.length ? (
+      {error ? (
+        <div role="alert">
+          {error}{" "}
+          <button className="button" onClick={reload}>
+            {t("action.retry")}
+          </button>
+        </div>
+      ) : loading && !items.length ? null : !items.length ? (
         <section className="empty library-empty">
           <span className="empty-symbol">
             <Icon name={query ? "search" : folder ? "folder" : "library"} />
@@ -237,69 +281,96 @@ export function Shelf({
           </button>
         </section>
       ) : list ? (
-        <table className="list-view">
-          <thead>
-            <tr>
-              {[
-                t("book.titleAuthor"),
-                t("book.format"),
-                t("book.progress"),
-                t("book.size"),
-                "",
-              ].map((h, i) => (
-                <th className={i === 2 || i === 3 ? "num" : ""} key={h}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((b) => (
-              <tr
-                key={b.id}
-                onClick={(e) => {
-                  if ((e.target as HTMLElement).closest("button,input")) return;
-                  if (batch) toggle(b.id);
-                  else open(b);
-                }}
-              >
-                <td>
-                  <div className="title-cell">
-                    {batch && (
-                      <input
-                        type="checkbox"
-                        checked={checked.includes(b.id)}
-                        aria-label={t("book.select", { title: b.title })}
-                        onChange={() => toggle(b.id)}
-                      />
-                    )}
-                    <div className="mini-cover">
-                      <Cover book={b} />
-                    </div>
-                    <button
-                      data-open={b.id}
-                      onClick={() => (batch ? toggle(b.id) : open(b))}
-                    >
-                      <div className="list-book-title">{b.title}</div>
-                      <small>
-                        {b.object
-                          ? b.author
-                          : b.author.replace(" / 示例文档", "")}
-                        <span className="mobile-format"> / {b.type}</span>
-                      </small>
-                    </button>
-                  </div>
-                </td>
-                <td className="muted">{b.type}</td>
-                <td className="num">
-                  {b.progress ? b.progress + "%" : t("book.unread")}
-                </td>
-                <td className="num muted">{b.size}</td>
-                <td>{!batch && menu(b)}</td>
+        <>
+          <table className="list-view">
+            <thead>
+              <tr>
+                {[
+                  t("book.titleAuthor"),
+                  t("book.format"),
+                  t("book.progress"),
+                  t("book.size"),
+                  "",
+                ].map((h, i) => (
+                  <th className={i === 2 || i === 3 ? "num" : ""} key={h}>
+                    {h}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((b) => (
+                <tr
+                  key={b.id}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("button,input"))
+                      return;
+                    if (batch) toggle(b);
+                    else open(b);
+                  }}
+                >
+                  <td>
+                    <div className="title-cell">
+                      {batch && (
+                        <input
+                          type="checkbox"
+                          checked={ids.has(b.id)}
+                          aria-label={t("book.select", { title: b.title })}
+                          onChange={() => toggle(b)}
+                        />
+                      )}
+                      <div className="mini-cover">
+                        <Cover book={b} />
+                      </div>
+                      <button
+                        data-open={b.id}
+                        onClick={() => (batch ? toggle(b) : open(b))}
+                      >
+                        <div className="list-book-title">{b.title}</div>
+                        <small>
+                          {b.object
+                            ? b.author
+                            : b.author.replace(" / 示例文档", "")}
+                          <span className="mobile-format"> / {b.type}</span>
+                        </small>
+                      </button>
+                    </div>
+                  </td>
+                  <td className="muted">{b.type}</td>
+                  <td className="num">
+                    {readingPercent(b) ?? t("book.unread")}
+                  </td>
+                  <td className="num muted">{b.size}</td>
+                  <td>{!batch && menu(b)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {total > pageSize && (
+            <nav
+              className="library-pagination"
+              aria-label={t("library.pagination")}
+            >
+              <button
+                className="tool-trigger"
+                disabled={loading || page === 0}
+                onClick={() => setPage(page - 1)}
+              >
+                {t("library.previousPage")}
+              </button>
+              <span aria-live="polite">
+                {`${page + 1} / ${Math.ceil(total / pageSize)}`}
+              </span>
+              <button
+                className="tool-trigger"
+                disabled={loading || (page + 1) * pageSize >= total}
+                onClick={() => setPage(page + 1)}
+              >
+                {t("library.nextPage")}
+              </button>
+            </nav>
+          )}
+        </>
       ) : (
         <>
           <section className="book-wall" aria-label={t("library.wall")}>
@@ -357,9 +428,7 @@ export function Shelf({
                 </button>
                 <div className="wall-meta">
                   <span>{b.type}</span>
-                  <span>
-                    {b.progress ? b.progress + "%" : t("book.unread")}
-                  </span>
+                  <span>{readingPercent(b) ?? t("book.unread")}</span>
                   {menu(b)}
                 </div>
               </article>
@@ -373,8 +442,8 @@ export function Shelf({
               <div>
                 <strong title={current.title}>{current.title}</strong>
                 <span>
-                  {current.progress
-                    ? t("book.percent", { percent: current.progress })
+                  {percent
+                    ? t("book.percent", { percent })
                     : t("book.notStarted")}
                   <span className="dock-chapter" title={chapter || undefined}>
                     {chapter && " / " + chapter}
@@ -397,13 +466,14 @@ export function Shelf({
                 className="button primary read-button"
                 onClick={() => open(current)}
               >
-                {current.progress ? t("book.resume") : t("book.start")}
+                {percent ? t("book.resume") : t("book.start")}
                 <Icon name="arrow" />
               </button>
             </div>
           </footer>
         </>
       )}
+      {!list && <div ref={marker} aria-hidden="true" />}
     </>
   );
 }

@@ -190,3 +190,6 @@ html[data-input=keyboard] .collection-row:focus-within .collection-more {display
 }
 
 .studio-search input:placeholder-shown ~ .icon-button,.studio-search input:not(:placeholder-shown) ~ kbd {display:none}
+
+.library-pagination {display:flex;align-items:center;justify-content:center;gap:1rem;padding-block:1rem;font-variant-numeric:tabular-nums}
+.library-pagination button:disabled {opacity:.45}

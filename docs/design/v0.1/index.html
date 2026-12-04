@@ -967,6 +967,9 @@ html[data-input=pointer] .library-popup button:focus {outline:none}
   .library-tool-actions :is([data-library-menu],.field-trigger) > svg:first-child {display:none}
 }
 
+
+.library-pagination {display:flex;align-items:center;justify-content:center;gap:1rem;padding-block:1rem;font-variant-numeric:tabular-nums}
+.library-pagination button:disabled {opacity:.45}
 </style><!-- Embedded Edition Serif: Bodoni Moda. Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -1605,10 +1608,42 @@ const searchEntry=()=>`<button type="button" class="search-entry" data-route="se
 function visibleBooks(){let list=books.filter(b=>!b.deleted);if(folderFilter)list=list.filter(b=>b.folder===folderFilter);if(filter==='pinned')list=list.filter(b=>b.pinned);if(filter==='reading'||filter==='recent')list=list.filter(b=>b.progress>0&&b.progress<100);if(filter==='unread')list=list.filter(b=>b.progress===0);if(query.trim()){const q=query.trim().toLowerCase();list=list.filter(b=>matchesBook(b,q))}if(sort==='title')list.sort((a,b)=>a.title.localeCompare(b.title,'zh'));else if(sort==='recent')list.sort((a,b)=>b.lastReadOrder-a.lastReadOrder||a.id-b.id);else if(sort==='added')list.sort((a,b)=>b.id-a.id);return list}
 
 function bookCard(b){return `<article class="book">${batch?`<input type="checkbox" class="select-check" data-select="${b.id}" aria-label="选择 ${esc(b.title)}" ${selected.has(b.id)?'checked':''}>`:b.pinned?`<span class="pin-mark" title="已置顶" aria-label="已置顶"></span>`:''}<button type="button" class="book-main" data-open="${b.id}" aria-label="阅读 ${esc(b.title)}">${cover(b)}<h2>${esc(b.title)}</h2><p class="author">${esc(b.author)}</p></button><div class="book-footer"><span>${b.progress?`${b.progress}% / 已读`:'尚未开始'}</span><span class="format">${b.type}</span><button type="button" class="icon-button" aria-haspopup="menu" aria-expanded="false" data-book-menu="${b.id}" aria-label="${esc(b.title)} 的更多操作">${icon('more')}</button></div><div class="book-progress" style="--progress:${b.progress}%"><span></span></div></article>`}
-function bookList(list){return `<table class="list-view"><thead><tr><th>书名 / 作者</th><th>格式</th><th class="num">阅读进度</th><th class="num">大小</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>${list.map(b=>`<tr><td><div class="title-cell">${batch?`<input type="checkbox" data-select="${b.id}" aria-label="选择 ${esc(b.title)}" ${selected.has(b.id)?'checked':''}>`:''}<div class="mini-cover">${cover(b)}</div><button type="button" data-open="${b.id}"><div class="list-book-title">${esc(b.title)}</div><small>${esc(b.author.replace(" / 示例文档",""))}<span class="mobile-format"> / ${b.type}</span></small></button></div></td><td class="muted">${b.type}</td><td class="num">${b.progress?b.progress+'%':'未读'}</td><td class="num muted">${b.size}</td><td><button ${batch?"hidden":""} type="button" class="icon-button" aria-haspopup="menu" aria-expanded="false" data-book-menu="${b.id}" aria-label="${esc(b.title)} 的更多操作">${icon('more')}</button></td></tr>`).join('')}</tbody></table>`}
+function bookList(list){return `<table class="list-view"><thead><tr><th>书名 / 作者</th><th>格式</th><th class="num">阅读进度</th><th class="num">大小</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>${list.map(b=>`<tr><td><div class="title-cell">${batch?`<input type="checkbox" data-select="${b.id}" aria-label="选择 ${esc(b.title)}" ${selected.has(b.id)?'checked':''}>`:''}<div class="mini-cover">${cover(b)}</div><button type="button" data-open="${b.id}"><div class="list-book-title">${esc(b.title)}</div><small>${esc(b.author.replace(" / 示例文档",""))}<span class="mobile-format"> / ${b.type}</span></small></button></div></td><td class="muted">${b.type}</td><td class="num">${shelfPercent(b)??'未读'}</td><td class="num muted">${b.size}</td><td><button ${batch?"hidden":""} type="button" class="icon-button" aria-haspopup="menu" aria-expanded="false" data-book-menu="${b.id}" aria-label="${esc(b.title)} 的更多操作">${icon('more')}</button></td></tr>`).join('')}</tbody></table>`}
 function spatialInfo(b){return ''}
-function readingDock(b){return `<footer class="reading-dock" aria-label="选中书籍"><div class="dock-book"><div class="mini-cover dock-cover" aria-hidden="true">${cover(b)}</div><div><strong>${esc(b.title)}</strong><span>${b.progress?`已读 ${b.progress}%`:'尚未开始'}${b.chapter?`<span class="dock-chapter"> / ${esc(b.chapter)}</span>`:''}</span></div></div><div class="dock-controls">${btn('previous','上一本','shelf-prev')}${btn('next','下一本','shelf-next')}<button type="button" class="button primary read-button" data-open="${b.id}">${b.progress?'继续阅读':'开始阅读'}${icon('arrow')}</button></div></footer>`}
-function spatialShelf(list){if(!list.some(b=>b.id===selectedBookId))selectedBookId=list[0]?.id;const b=list.find(b=>b.id===selectedBookId);return `<section class="book-wall" aria-label="藏书书墙">${list.map(x=>`<article class="wall-item ${x.id===b.id?'is-selected':''}" data-wall-id="${x.id}"><button type="button" class="wall-select space-book" data-focus-book="${x.id}" aria-pressed="${x.id===b.id}" aria-label="选择 ${esc(x.title)}"><div class="wall-scene"><div class="wall-object"><div class="wall-paper" aria-hidden="true"></div>${cover(x)}</div><span class="wall-selected">${icon('check')} 已选择</span></div><span class="wall-title">${esc(x.title)}</span><span class="wall-author">${esc(x.author.replace(' / 示例文档',''))}</span></button><div class="wall-meta"><span>${x.type}</span><span>${x.progress?x.progress+'%':'未读'}</span><button type="button" class="icon-button" aria-haspopup="menu" aria-expanded="false" data-book-menu="${x.id}" aria-label="${esc(x.title)} 的更多操作">${icon('more')}</button></div></article>`).join('')}</section>${readingDock(b)}`}
+const shelfNumber=new Intl.NumberFormat('en',{minimumFractionDigits:1,maximumFractionDigits:1});
+function shelfPercent(b){if(!b.progress&&!b.lastReadOrder)return;return shelfNumber.format(b.progress)+'%'}
+function readingDock(b){const percent=shelfPercent(b);return `<footer class="reading-dock" aria-label="选中书籍"><div class="dock-book"><div class="mini-cover dock-cover" aria-hidden="true">${cover(b)}</div><div><strong>${esc(b.title)}</strong><span>${percent?`已读 ${percent}`:'尚未开始'}${b.chapter?`<span class="dock-chapter"> / ${esc(b.chapter)}</span>`:''}</span></div></div><div class="dock-controls">${btn('previous','上一本','shelf-prev')}${btn('next','下一本','shelf-next')}<button type="button" class="button primary read-button" data-open="${b.id}">${percent?'继续阅读':'开始阅读'}${icon('arrow')}</button></div></footer>`}
+function spatialShelf(list){if(!list.some(b=>b.id===selectedBookId))selectedBookId=list[0]?.id;const b=list.find(b=>b.id===selectedBookId);return `<section class="book-wall" aria-label="藏书书墙">${list.map(x=>`<article class="wall-item ${x.id===b.id?'is-selected':''}" data-wall-id="${x.id}"><button type="button" class="wall-select space-book" data-focus-book="${x.id}" aria-pressed="${x.id===b.id}" aria-label="选择 ${esc(x.title)}"><div class="wall-scene"><div class="wall-object"><div class="wall-paper" aria-hidden="true"></div>${cover(x)}</div><span class="wall-selected">${icon('check')} 已选择</span></div><span class="wall-title">${esc(x.title)}</span><span class="wall-author">${esc(x.author.replace(' / 示例文档',''))}</span></button><div class="wall-meta"><span>${x.type}</span><span>${shelfPercent(x)??'未读'}</span><button type="button" class="icon-button" aria-haspopup="menu" aria-expanded="false" data-book-menu="${x.id}" aria-label="${esc(x.title)} 的更多操作">${icon('more')}</button></div></article>`).join('')}</section>${readingDock(b)}`}
+
+let shelfPage = 0, wallLimit = 24, shelfKey = '';
+function pagedShelf(list) {
+  const key = JSON.stringify([view, batch, query, folderFilter, sort]);
+  if (key !== shelfKey) { shelfKey = key; shelfPage = 0; wallLimit = 24; }
+  const pages = Math.ceil(list.length / 24);
+  shelfPage = Math.min(shelfPage, pages - 1);
+  if (view === 'grid') {
+    const wall = spatialShelf(list.slice(0, wallLimit));
+    if (wallLimit >= list.length) return wall;
+    requestAnimationFrame(() => {
+      const marker = document.querySelector('[data-wall-more]');
+      if (!marker) return;
+      const observer = new IntersectionObserver(entries => {
+        if (!marker.isConnected) { observer.disconnect(); return; }
+        if (entries[0].isIntersecting) { observer.disconnect(); wallLimit += 24; render(); }
+      });
+      observer.observe(marker);
+    });
+    return wall.replace('<footer class="reading-dock"', '<div data-wall-more></div><footer class="reading-dock"');
+  }
+  const table = bookList(list.slice(shelfPage * 24, (shelfPage + 1) * 24));
+  if (pages <= 1) return table;
+  return table + `<nav class="library-pagination" aria-label="藏书分页"><button class="tool-trigger" data-page-step="-1" ${shelfPage ? '' : 'disabled'}>上一页</button><span>${shelfPage + 1} / ${pages}</span><button class="tool-trigger" data-page-step="1" ${shelfPage + 1 === pages ? 'disabled' : ''}>下一页</button></nav>`;
+}
+document.addEventListener('click', event => {
+  const step = event.target.closest('[data-page-step]');
+  if (step) { shelfPage += Number(step.dataset.pageStep); render(); }
+});
+
 const sortOptions = {recent:'最近阅读', added:'最近添加', title:'书名排序'};
 let popupAnchor = null;
 let previousView = 'grid';
@@ -2046,7 +2081,7 @@ function refreshLibrarySearch(value) {
 }
 
 function library(){return shell(libraryContents())}
-function libraryContents(){const list=visibleBooks();return `<header class="studio-heading"><div class="heading-name"><h1>${query?'搜索藏书':'我的书库'}</h1><span>${list.length} 本</span></div><div class="view-switch" aria-label="书库视图"><button type="button" data-action="grid" class="${view==='grid'?'active':''}" aria-pressed="${view==='grid'}">${icon('grid')}书墙</button><button type="button" data-action="list" class="${view==='list'?'active':''}" aria-pressed="${view==='list'}">${icon('list')}列表</button></div></header>${libraryTools()}${batch ? managementBar(list) : ""}${list.length?(view==='grid'?spatialShelf(list):bookList(list)):emptyLibrary()}`}
+function libraryContents(){const list=visibleBooks();return `<header class="studio-heading"><div class="heading-name"><h1>${query?'搜索藏书':'我的书库'}</h1><span>${list.length} 本</span></div><div class="view-switch" aria-label="书库视图"><button type="button" data-action="grid" class="${view==='grid'?'active':''}" aria-pressed="${view==='grid'}">${icon('grid')}书墙</button><button type="button" data-action="list" class="${view==='list'?'active':''}" aria-pressed="${view==='list'}">${icon('list')}列表</button></div></header>${libraryTools()}${batch ? managementBar(list) : ""}${list.length?(pagedShelf(list)):emptyLibrary()}`}
 
 function readerSpecimen(book,isPdf) {
   return isPdf?`<div class="pdf-stage"><article class="pdf-page"><h1>The Seven Lamps of Architecture</h1><p>John Ruskin</p><h2>Introductory</h2><p>Some years ago, in conversation with an artist whose works, perhaps, alone, in the present day, unite perfection of drawing with resplendence of color, the writer made some inquiry respecting the general means by which this latter quality was most easily to be attained.</p></article></div>`:`<article class="reading-content markdown-content"><h1>${esc(book.title)}</h1><h2>学而篇</h2><p>子曰：“学而时习之，不亦说乎？有朋自远方来，不亦乐乎？人不知而不愠，不亦君子乎？”</p><p>有子曰：“其为人也孝悌，而好犯上者，鲜矣。”</p><h2>为政篇</h2><p>子曰：“为政以德，譬如北辰，居其所而众星共之。”</p></article>`;
@@ -2660,17 +2695,35 @@ function previewExport(count) { toast('已导出 '+count+' 本书（设计预览
 function deleteModal(ids) {
   actionIds=ids;
   libraryDialog('删除藏书',`${selectedBooksSummary(ids)}
-    <p class="dialog-note">从书库移除后，可在提示中点「撤销」恢复。</p>`,
+    <p class="dialog-note">可在 8 秒内撤销。到期永久删除书库副本和阅读记录。</p>`,
     '删除 '+ids.length+' 本书','data-action="confirm-delete"',true);
 }
 
+
+function confirmBookDeletion() {
+  const removed=new Set(books.filter(book=>actionIds.includes(book.id)));
+  const deadline=Date.now()+8000;
+  removed.forEach(book=>{book.deleted=true});
+  closeModal();batch=false;selected.clear();render();
+  toast('已删除 '+removed.size+' 本书',()=>{
+    if (Date.now()>=deadline) return;
+    clearTimeout(timer);
+    removed.forEach(book=>{book.deleted=false});
+    render();
+  });
+  const undo=document.querySelector('#toast-root #undo');
+  const timer=setTimeout(()=>{
+    books=books.filter(book=>!removed.has(book));
+    if (undo?.isConnected) retireSurface(undo.closest('.toast'));
+  },Math.max(0,deadline-Date.now()));
+}
 
 function info(title,text){modal(title,`<p class="modal-intro">${text}</p>`,`<button type="button" class="button primary" data-action="modal-close">知道了</button>`)}
 const requestedSurface=location.hash.slice(1);
 const actions={
 'search':()=>navigate('search'),'grid':()=>{view='grid';batch=false;selected.clear();render()},'list':()=>{view='list';render()},'pinned':()=>{filter='pinned';render()},'batch':()=>{toggleManagement()},'select-all':()=>{const l=visibleBooks();if(l.every(b=>selected.has(b.id)))selected.clear();else l.forEach(b=>selected.add(b.id));render()},'bulk-move':()=>moveModal([...selected]),'bulk-delete':()=>deleteModal([...selected]),'bulk-export':()=>previewExport(selected.size),'import':importModal,'demo-import':importResult,'import-result':importResult,'retry-import':()=>info('重新选择文件','正式版可重新选择一个有效 PDF 副本。当前设计稿不会读取文件。'),'modal-close':closeModal,
 'confirm-move':()=>{const to=document.querySelector('#move-folder').value;actionIds.forEach(id=>books.find(b=>b.id===id).folder=to);closeModal();batch=false;selected.clear();render();toast(collectionNotice('已将 '+actionIds.length+' 本书移动到「'+(to||'全部分类')+'」'))},
-'confirm-delete':()=>{const ids=[...actionIds];ids.forEach(id=>books.find(b=>b.id===id).deleted=true);closeModal();batch=false;selected.clear();render();toast('已从书库移除',()=>{ids.forEach(id=>books.find(b=>b.id===id).deleted=false);render()})},
+'confirm-delete':confirmBookDeletion,
 'book-open':e=>openBook(Number(e.dataset.id)),'book-move':e=>moveModal([Number(e.dataset.id)]),'book-delete':e=>deleteModal([Number(e.dataset.id)]),'book-export':()=>previewExport(1),
 'book-rename':renameBookDialog,
 'confirm-rename':()=>{const name=document.querySelector('#new-name').value.trim();if(!name){toast('名称不能为空');return}books.find(b=>b.id===actionIds[0]).title=name;closeModal();render();void 0},
