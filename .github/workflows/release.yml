@@ -85,9 +85,9 @@ jobs:
             url=$(jq -er --arg p "$platform" '.platforms[$p].url' latest.json)
             # tauri-action 1.0 emits asset API URLs. Publish tag-pinned browser URLs.
             name=$(jq -er --arg u "$url" '.[] | select(.url == $u or .browser_download_url == $u) | .name' assets.json)
-            url=$(jq -er --arg n "$name" '.[] | select(.name == $n) | .browser_download_url' assets.json)
-            test "$url" = "https://github.com/$GH_REPO/releases/download/$TAG/$name"
             case "$platform:$name" in darwin-aarch64:*.app.tar.gz|darwin-aarch64-app:*.app.tar.gz|windows-x86_64:*setup.exe|windows-x86_64-nsis:*setup.exe) ;; *) exit 1 ;; esac
+            # Draft browser URLs can contain a temporary untagged-* path.
+            url="https://github.com/$GH_REPO/releases/download/$TAG/$(jq -rn --arg n "$name" '$n | @uri')"
             jq -er --arg p "$platform" '.platforms[$p].signature' latest.json | base64 -d > signature
             minisign -Vm "$name" -p updater.pub -x signature
             test "$(sed -n '3s/.*[[:space:]]version://p' signature)" = "${TAG#v}"
