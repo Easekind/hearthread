@@ -1,3 +1,30 @@
+let updatePreview = new URLSearchParams(location.search).get('update');
+let updateDismissed = false;
+
+function updateBanner() {
+  if (!updatePreview || updatePreview === 'failed' || updateDismissed || readingOpen || libraryPanel) return '';
+  return `<div class="update-banner"><strong role="status">hearthread 0.2.0 可用</strong><button class="pref-action" data-action="view-update">查看更新</button><button class="pref-action" data-action="later-update">稍后</button></div>`;
+}
+
+const updateActions = {
+  'view-update': () => { settingTab = 'about'; openPanel('settings'); },
+  'later-update': () => { updateDismissed = true; render(); },
+  'download-update': () => {
+    updatePreview = 'downloading';
+    render();
+    setTimeout(() => { updatePreview = 'ready'; render(); }, 800);
+  },
+  'install-update': () => { updatePreview = ''; render(); },
+  'retry-update': () => { updatePreview = ''; render(); },
+};
+
+function previewUpdateRow(button) {
+  if (!updatePreview) return settingRow('应用更新', '已是最新版', '');
+  if (updatePreview === 'failed') return settingRow('应用更新', '无法检查更新', button('retry-update', '重试'));
+  const status = { available: '', downloading: '正在下载…', ready: '已准备好安装' };
+  const action = { available: button('download-update', '下载更新'), ready: button('install-update', '安装并重启') };
+  return '<div class="update-release">' + settingRow('hearthread 0.2.0 可用', status[updatePreview] || '', action[updatePreview] || '') + '<div class="update-notes"><h2>阅读体验</h2><ul><li>调整字号后，再次打开书籍会回到上次阅读的段落。</li><li>在单页与双页之间切换时保留当前页。</li></ul></div></div>';
+}
 const preferenceIcons={appearance:'sun',reading:'book',language:'language',storage:'storage',shortcuts:'keyboard',about:'info'};
 function preferencesContent() {
   const button=(action,label)=>`<button class="pref-action" data-action="${action}">${label}</button>`;
@@ -13,7 +40,7 @@ function preferencesContent() {
     return group('键盘操作',[['搜索图书',mod+' K'],['导入书籍',mod+' O'],['书内搜索',mod+' F'],['翻页','← / →'],['关闭面板','Esc']].map(([name,key])=>settingRow(name,'',`<button class="key" data-shortcut="${name}">${key}</button>`)).join(''));
   }
   return `<div class="product-signature"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg><strong>hearthread</strong><small>交互设计预览 · v0.1</small></div>`+
-    group('',settingRow('应用更新','',button('check-update','检查更新'))+settingRow('开源项目与字体','',button('licenses','查看许可')));
+    group('',previewUpdateRow(button))+group('',settingRow('开源项目与字体','',button('licenses','查看许可')));
 }
 function showLicenseDialog() {
   const text=['project-licenses','font-licenses'].map(id=>document.getElementById(id).textContent).join('\n\n');

@@ -1,0 +1,100 @@
+name: Publish desktop update
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+jobs:
+  bundle:
+    strategy:
+      # tauri-action merges each platform into the same draft latest.json.
+      max-parallel: 1
+      matrix:
+        include:
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: rustup target add ${{ matrix.target }}
+      - name: Configure updater signatures
+        shell: bash
+        env:
+          PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+        run: |
+          bun - <<'JS'
+          import { writeFileSync } from "node:fs";
+          import { version } from "./package.json";
+          import config from "./src-tauri/tauri.conf.json";
+          import cargo from "./src-tauri/Cargo.toml";
+          const { GITHUB_REF_NAME, PUBLIC_KEY } = process.env;
+          if (!/^\d+\.\d+\.\d+$/.test(version) || GITHUB_REF_NAME !== "v"+version ||
+              config.version !== version || cargo.package.version !== version)
+            throw Error("Tag and application versions must match");
+          if (!PUBLIC_KEY) throw Error("Missing updater public key");
+          writeFileSync("src-tauri/release.conf.json", JSON.stringify({
+            bundle: { createUpdaterArtifacts: true },
+            plugins: { updater: { pubkey: PUBLIC_KEY } }
+          }));
+          JS
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tauriScript: bun run tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: hearthread ${{ github.ref_name }}
+          releaseDraft: true
+          generateReleaseNotes: true
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config src-tauri/release.conf.json
+  publish:
+    needs: bundle
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y minisign
+      - name: Verify final assets before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" -p latest.json -p '*.app.tar.gz' -p '*setup.exe'
+          test "$(jq -r .version latest.json)" = "${TAG#v}"
+          echo "$PUBLIC_KEY" | base64 -d > updater.pub
+          gh release view "$TAG" --json databaseId,body > release.json
+          release_id=$(jq -er .databaseId release.json)
+          gh api "repos/$GH_REPO/releases/$release_id/assets" > assets.json
+          jq -e '.platforms | has("darwin-aarch64") and has("windows-x86_64")' latest.json > /dev/null
+          for platform in $(jq -r '.platforms | keys[]' latest.json); do
+            url=$(jq -er --arg p "$platform" '.platforms[$p].url' latest.json)
+            # tauri-action 1.0 emits asset API URLs. Publish tag-pinned browser URLs.
+            name=$(jq -er --arg u "$url" '.[] | select(.url == $u or .browser_download_url == $u) | .name' assets.json)
+            url=$(jq -er --arg n "$name" '.[] | select(.name == $n) | .browser_download_url' assets.json)
+            test "$url" = "https://github.com/$GH_REPO/releases/download/$TAG/$name"
+            case "$platform:$name" in darwin-aarch64:*.app.tar.gz|darwin-aarch64-app:*.app.tar.gz|windows-x86_64:*setup.exe|windows-x86_64-nsis:*setup.exe) ;; *) exit 1 ;; esac
+            jq -er --arg p "$platform" '.platforms[$p].signature' latest.json | base64 -d > signature
+            minisign -Vm "$name" -p updater.pub -x signature
+            test "$(sed -n '3s/.*[[:space:]]version://p' signature)" = "${TAG#v}"
+            jq --arg p "$platform" --arg u "$url" '.platforms[$p].url = $u' latest.json > updated.json
+            mv updated.json latest.json
+          done
+          jq --slurpfile release release.json '.notes = ($release[0].body // "")' latest.json > updated.json
+          mv updated.json latest.json
+          gh release upload "$TAG" latest.json --clobber
+          gh release edit "$TAG" --draft=false --latest

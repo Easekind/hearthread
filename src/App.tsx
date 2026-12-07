@@ -18,6 +18,7 @@ import {
   removeCollection,
   saveCollection,
 } from "./storage/catalog";
+import { useDesktopUpdate } from "./ui/useDesktopUpdate";
 import { useResolvedTheme } from "./ui/useResolvedTheme";
 import { Brand, Icon, Tool, useObjectUrl } from "./ui/controls";
 import { Shelf, type Action } from "./library/Shelf";
@@ -31,6 +32,7 @@ const Reader = lazy(() => import("./reader/Reader")),
   );
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 export default function App() {
+  const update = useDesktopUpdate();
   const data = useSyncExternalStore(catalog.subscribe, catalog.get);
   const [hash, setHash] = useState(() => location.hash.slice(1)),
     [query, setQuery] = useState(
@@ -81,7 +83,7 @@ export default function App() {
     };
   }, [bookId]);
   const active = bookId && opened?.id === bookId ? opened : undefined,
-    settings = hash === "settings",
+    settings = hash === "settings" || hash === "settings-updates",
     layer = !!active || settings;
   const notify: Notify = useCallback((text, undo, deadline) => {
     setNotice({ text, undo, deadline });
@@ -386,6 +388,26 @@ export default function App() {
                 <span>{t("library.import")}</span>
               </button>
             </header>
+            {update.release &&
+              !update.dismissed &&
+              !bookId &&
+              !settings &&
+              !dialog && (
+                <div className="update-banner">
+                  <strong role="status">
+                    {t("update.available", { version: update.release.version })}
+                  </strong>
+                  <button
+                    className="pref-action"
+                    onClick={() => route("settings-updates")}
+                  >
+                    {t("update.view")}
+                  </button>
+                  <button className="pref-action" onClick={update.dismiss}>
+                    {t("update.later")}
+                  </button>
+                </div>
+              )}
             <main className="studio-main" id="main">
               <Shelf
                 enabled={!active}
@@ -427,7 +449,15 @@ export default function App() {
               close={close}
             />
           )}
-          {settings && <Settings data={data} notify={notify} close={close} />}
+          {settings && (
+            <Settings
+              data={data}
+              notify={notify}
+              close={close}
+              update={update}
+              showUpdates={hash === "settings-updates"}
+            />
+          )}
         </Suspense>
       </div>
       {dialog && (

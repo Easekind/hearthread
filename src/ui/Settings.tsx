@@ -1,5 +1,12 @@
 import { t, type MessageKey, languageNames, isLocale } from "../i18n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Cover,
   Icon,
@@ -21,7 +28,9 @@ import { patchPrefs } from "../storage/catalog";
 import { files, type LibraryLocation } from "../storage/files";
 import { useCustomFontName } from "./useCustomFontName";
 import { useSheet } from "./useSheet";
+import type { useDesktopUpdate } from "./useDesktopUpdate";
 import type { Notify } from "./Toast";
+const ReleaseNotes = lazy(() => import("./ReleaseNotes"));
 const symbols = {
   appearance: "sun",
   reading: "book",
@@ -62,10 +71,14 @@ export function Settings({
   data,
   close,
   notify,
+  update,
+  showUpdates,
 }: {
   data: Pick<Catalog, "prefs" | "folders"> & { revision: number };
   close: () => void;
   notify: Notify;
+  update: ReturnType<typeof useDesktopUpdate>;
+  showUpdates: boolean;
 }) {
   const [preview, setPreview] = useState<Catalog["books"]>([]);
   useEffect(() => {
@@ -90,7 +103,7 @@ export function Settings({
     };
   }, [data.revision, data.prefs.locale, notify]);
 
-  const [tab, setTab] = useState<Tab>("appearance"),
+  const [tab, setTab] = useState<Tab>(showUpdates ? "about" : "appearance"),
     [showLicenses, setShowLicenses] = useState(false),
     [location, setLocation] = useState<LibraryLocation>(),
     [licenses, setLicenses] = useState(""),
@@ -443,8 +456,63 @@ export function Settings({
                       <path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z" />
                     </svg>
                     <strong>hearthread</strong>
-                    <small>{t("settings.version")}</small>
+                    <small>
+                      {t("settings.version", { version: update.version })}
+                    </small>
                   </div>
+                  {update.phase !== "off" && (
+                    <Group>
+                      <div
+                        className={
+                          update.release ? "update-release" : undefined
+                        }
+                      >
+                        <Row
+                          name={
+                            update.release
+                              ? t("update.available", {
+                                  version: update.release.version,
+                                })
+                              : t("update.title")
+                          }
+                          detail={
+                            <span role="status">
+                              {update.phase === "available"
+                                ? null
+                                : t(`update.${update.phase}`)}
+                              {update.phase === "downloading" &&
+                                update.progress !== undefined &&
+                                ` ${update.progress}%`}
+                            </span>
+                          }
+                        >
+                          {update.phase === "checkFailed" &&
+                            action(t("update.retry"), update.retryCheck)}
+                          {["available", "downloadFailed"].includes(
+                            update.phase,
+                          ) && action(t("update.download"), update.download)}
+                          {["ready", "installFailed", "restartFailed"].includes(
+                            update.phase,
+                          ) &&
+                            action(
+                              t(
+                                update.phase === "restartFailed"
+                                  ? "update.restart"
+                                  : "update.install",
+                              ),
+                              update.install,
+                            )}
+                        </Row>
+                        {update.release?.body?.trim() && (
+                          <div className="update-notes">
+                            <Suspense fallback={<p>{update.release.body}</p>}>
+                              <ReleaseNotes>{update.release.body}</ReleaseNotes>
+                            </Suspense>
+                          </div>
+                        )}
+                      </div>
+                    </Group>
+                  )}
                   <Group>
                     <Row name={t("settings.credits")}>
                       {action(t("settings.viewLicenses"), () =>

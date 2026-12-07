@@ -32,3 +32,7 @@ image-webp = "0.2.5"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2.14.1"

@@ -506,4 +506,12 @@ html = html
   .replaceAll("导出完整书库", "导出全部图书")
   .replaceAll("不直接覆盖当前书库", "不直接覆盖现有图书数据")
   .replaceAll("书库", "图书");
+replace(
+  '</header><main class="studio-main" id="main">',
+  '</header>${updateBanner()}<main class="studio-main" id="main">',
+);
+html = html.replace(
+  /'check-update':\(\)=>info\([^\n]*?\),(?='licenses':)/,
+  "...updateActions,",
+);
 fs.writeFileSync(new URL("index.html", import.meta.url), html);
