@@ -356,6 +356,24 @@ body{font-optical-sizing:auto;letter-spacing:normal}
 .nav-item.is-current{background:var(--selected-nav);box-shadow:0 1px 3px rgba(36,35,31,.09)}
 
 .nav-item.is-current svg{color:var(--brand-thread)}
+
+.update-banner {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 var(--desk-gutter);padding:10px 14px;background:var(--color-paper-2);border-radius:12px;font-size:14px}
+.update-banner strong {flex:1 1 auto;font-weight:600}
+.update-release .setting-row > div {font-weight:600;font-size:.96rem}
+.update-release .setting-row small {font-weight:400}
+.update-release .pref-action {background:var(--color-ink);color:var(--color-paper);font-weight:550}
+.update-release .update-notes {border-top:1px solid var(--material-edge);padding:16px 0 20px;color:var(--color-ink);font:400 .875rem/1.65 var(--font-ui);overflow-wrap:anywhere}
+.update-notes p {white-space:pre-line}
+.update-notes :is(p,ul,ol,pre,blockquote,table) {margin:0}
+.update-notes > * + * {margin-block-start:.75em}
+.update-release .update-notes :is(h1,h2,h3,h4,h5,h6) {display:block;color:inherit;font:650 1rem/1.4 var(--font-ui);letter-spacing:normal;margin:1.25em 0 .35em}
+.update-release .update-notes > :first-child {margin-top:0}
+.update-notes :is(ul,ol) {padding-inline-start:1.45em;list-style:revert}
+.update-notes li + li {margin-block-start:.25em}
+.update-notes pre {white-space:pre-wrap}
+.update-notes a {color:inherit;text-decoration:underline;text-underline-offset:.16em}
+.update-notes table {width:100%;table-layout:fixed;border-collapse:collapse}
+.update-notes :is(th,td) {padding:.25em;border-bottom:1px solid var(--material-edge);text-align:start}
 .studio-topbar{height:76px}.topbar-left{margin-right:auto}.studio-search{width:min(19rem,38%);border-radius:12px}
 .import-button{border-radius:12px}.import-button,.studio-search{background:var(--color-paper-2)}
 .heading-name h1{font-size:clamp(1.9rem,2.5vw,2.5rem);line-height:1.12;letter-spacing:-.036em;font-weight:680}
@@ -891,7 +909,7 @@ html[data-input=keyboard] .list-view tbody tr:has(:focus-visible) {background:va
     background:color-mix(in srgb,var(--color-ink) var(--hover-tint),var(--hover-surface,var(--solid-material)))
   }
   .dock-controls .read-button:enabled:hover,.selection-bar .finish-selection:enabled:hover,
-  .button.primary:enabled:hover {background:color-mix(in srgb,var(--color-paper) var(--hover-tint),var(--color-ink));opacity:1}
+  .update-release button.pref-action:enabled:hover,.button.primary:enabled:hover {background:color-mix(in srgb,var(--color-paper) var(--hover-tint),var(--color-ink));opacity:1}
   .library-dialog .modal-actions .destructive:enabled:hover {background:color-mix(in srgb,var(--danger-text) var(--hover-tint),var(--danger-fill))}
   .toast button:enabled:hover {background:color-mix(in srgb,currentColor var(--hover-tint),transparent)}
   html:not([data-input=keyboard]) .library-popup button:hover {background:var(--menu-highlight)}
@@ -1617,7 +1635,7 @@ function cover(b){
 function navButton(name,label,id){return `<button type="button" data-route="${id}" class="${route===id?'selected':''}">${icon(name)}<span>${label}</span></button>`}
 let rawSurface=false,folderFilter='',libraryPanel='',readingOpen=false,libraryScroll=0,returnControl='',panelScroll=0;
 let selectedBookId=1,searchOpen=false;
-function shell(content){if(rawSurface)return content;const nav=[['all','library','图书']];return `<div class="studio ${navCompact?'nav-compact':''} ${mobileNav?'nav-open':''}" ${readingOpen||libraryPanel?'inert':''}><aside id="library-nav" class="studio-nav" aria-label="图书导航"><button type="button" class="studio-brand" data-action="home" aria-label="hearthread 图书"><svg class="brand-symbol" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg><span class="brand-name"><svg class="brand-wordmark" viewBox="0 0 160 28" aria-hidden="true" focusable="false"><path transform="translate(0 0)" d="M2 3v20m0-9q0-4 5.5-4T13 14v9"/><path transform="translate(17 0)" d="M2 16h11v-2q0-4-5.5-4T2 14v5q0 4 5.5 4H13"/><path transform="translate(34 0)" d="M13 23V10H7q-5 0-5 5v3q0 5 5 5h6"/><path transform="translate(51 0)" d="M2 23V10h5q5 0 5 4"/><path transform="translate(65 0)" d="M5 4v15q0 4 4 4h3M1 10h11"/><path transform="translate(79 0)" d="M2 3v20m0-9q0-4 5.5-4T13 14v9"/><path transform="translate(96 0)" d="M2 23V10h5q5 0 5 4"/><path transform="translate(110 0)" d="M2 16h11v-2q0-4-5.5-4T2 14v5q0 4 5.5 4H13"/><path transform="translate(127 0)" d="M13 23V10H7q-5 0-5 5v3q0 5 5 5h6"/><path transform="translate(144 0)" d="M13 3v20H7q-5 0-5-5v-3q0-5 5-5h6"/></svg></span></button>${mobileNav?btn('close','关闭导航','toggle-nav','nav-close'):''}<div class="nav-main"><nav aria-label="内容空间">${nav.map(([v,i,l])=>`<button type="button" class="nav-item is-current" data-action="home" aria-current="page" title="${l}">${icon(i)}<span>${l}</span></button>`).join('')}</nav></div><div class="nav-bottom"><button type="button" class="nav-item" data-action="library-settings" title="设置">${icon('settings')}<span>设置</span></button></div></aside>${mobileNav?'<button type="button" class="nav-scrim" data-action="toggle-nav" aria-label="关闭导航"></button>':''}<div class="studio-workspace"><header class="studio-topbar"><div class="topbar-left">${navigationToggle()}<svg class="mobile-brand brand-symbol" viewBox="0 0 40 40" role="img" aria-label="hearthread"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg></div><div class="studio-search" role="search">${icon('search')}<input id="global-query" type="search" enterkeyhint="search" autocomplete="off" aria-label="搜索图书" placeholder="搜索书名或作者" value="${esc(query)}">${searchAccessory()}</div><button type="button" class="button import-button" aria-label="导入书籍" data-action="import">${icon('importBook')}<span>导入书籍</span></button></header><main class="studio-main" id="main">${content}</main></div></div>`}
+function shell(content){if(rawSurface)return content;const nav=[['all','library','图书']];return `<div class="studio ${navCompact?'nav-compact':''} ${mobileNav?'nav-open':''}" ${readingOpen||libraryPanel?'inert':''}><aside id="library-nav" class="studio-nav" aria-label="图书导航"><button type="button" class="studio-brand" data-action="home" aria-label="hearthread 图书"><svg class="brand-symbol" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg><span class="brand-name"><svg class="brand-wordmark" viewBox="0 0 160 28" aria-hidden="true" focusable="false"><path transform="translate(0 0)" d="M2 3v20m0-9q0-4 5.5-4T13 14v9"/><path transform="translate(17 0)" d="M2 16h11v-2q0-4-5.5-4T2 14v5q0 4 5.5 4H13"/><path transform="translate(34 0)" d="M13 23V10H7q-5 0-5 5v3q0 5 5 5h6"/><path transform="translate(51 0)" d="M2 23V10h5q5 0 5 4"/><path transform="translate(65 0)" d="M5 4v15q0 4 4 4h3M1 10h11"/><path transform="translate(79 0)" d="M2 3v20m0-9q0-4 5.5-4T13 14v9"/><path transform="translate(96 0)" d="M2 23V10h5q5 0 5 4"/><path transform="translate(110 0)" d="M2 16h11v-2q0-4-5.5-4T2 14v5q0 4 5.5 4H13"/><path transform="translate(127 0)" d="M13 23V10H7q-5 0-5 5v3q0 5 5 5h6"/><path transform="translate(144 0)" d="M13 3v20H7q-5 0-5-5v-3q0-5 5-5h6"/></svg></span></button>${mobileNav?btn('close','关闭导航','toggle-nav','nav-close'):''}<div class="nav-main"><nav aria-label="内容空间">${nav.map(([v,i,l])=>`<button type="button" class="nav-item is-current" data-action="home" aria-current="page" title="${l}">${icon(i)}<span>${l}</span></button>`).join('')}</nav></div><div class="nav-bottom"><button type="button" class="nav-item" data-action="library-settings" title="设置">${icon('settings')}<span>设置</span></button></div></aside>${mobileNav?'<button type="button" class="nav-scrim" data-action="toggle-nav" aria-label="关闭导航"></button>':''}<div class="studio-workspace"><header class="studio-topbar"><div class="topbar-left">${navigationToggle()}<svg class="mobile-brand brand-symbol" viewBox="0 0 40 40" role="img" aria-label="hearthread"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg></div><div class="studio-search" role="search">${icon('search')}<input id="global-query" type="search" enterkeyhint="search" autocomplete="off" aria-label="搜索图书" placeholder="搜索书名或作者" value="${esc(query)}">${searchAccessory()}</div><button type="button" class="button import-button" aria-label="导入书籍" data-action="import">${icon('importBook')}<span>导入书籍</span></button></header>${updateBanner()}<main class="studio-main" id="main">${content}</main></div></div>`}
 function header(title,sub,actions=''){return `<header class="page-head"><div><h1>${title}</h1><p>${sub}</p></div><div class="head-tools">${actions}</div></header>`}
 const searchEntry=()=>`<button type="button" class="search-entry" data-route="search">${icon('search')}<span>搜索图书</span><kbd class="key">⌘ K</kbd></button>`;
 function visibleBooks(){let list=books.filter(b=>!b.deleted);if(folderFilter)list=list.filter(b=>b.folder===folderFilter);if(filter==='pinned')list=list.filter(b=>b.pinned);if(filter==='reading'||filter==='recent')list=list.filter(b=>b.progress>0&&b.progress<100);if(filter==='unread')list=list.filter(b=>b.progress===0);if(query.trim()){const q=query.trim().toLowerCase();list=list.filter(b=>matchesBook(b,q))}if(sort==='title')list.sort((a,b)=>a.title.localeCompare(b.title,'zh'));else if(sort==='recent')list.sort((a,b)=>b.lastReadOrder-a.lastReadOrder||a.id-b.id);else if(sort==='added')list.sort((a,b)=>b.id-a.id);return list}
@@ -2441,6 +2459,33 @@ function historyPage(){const historyBooks=books.filter(b=>b.progress>0&&!b.delet
 function historyRow(b,time){return `<div class="history-row"><span class="history-time">${time}</span><div class="mini-cover">${cover(b)}</div><div class="history-info"><h2>${esc(b.title)}</h2><p>${esc(b.chapter)} / ${b.progress}%</p></div><button type="button" class="button quiet" data-open="${b.id}">继续阅读 ${icon('arrow')}</button></div>`}
 const settingNames={appearance:'外观',reading:'阅读排版',language:'语言',storage:'本地存储',shortcuts:'快捷键',about:'关于与更新'};
 function settingRow(title,desc,control){return `<div class="setting-row"><div>${title}${desc?`<small>${desc}</small>`:''}</div>${control}</div>`}
+let updatePreview = new URLSearchParams(location.search).get('update');
+let updateDismissed = false;
+
+function updateBanner() {
+  if (!updatePreview || updatePreview === 'failed' || updateDismissed || readingOpen || libraryPanel) return '';
+  return `<div class="update-banner"><strong role="status">hearthread 0.2.0 可用</strong><button class="pref-action" data-action="view-update">查看更新</button><button class="pref-action" data-action="later-update">稍后</button></div>`;
+}
+
+const updateActions = {
+  'view-update': () => { settingTab = 'about'; openPanel('settings'); },
+  'later-update': () => { updateDismissed = true; render(); },
+  'download-update': () => {
+    updatePreview = 'downloading';
+    render();
+    setTimeout(() => { updatePreview = 'ready'; render(); }, 800);
+  },
+  'install-update': () => { updatePreview = ''; render(); },
+  'retry-update': () => { updatePreview = ''; render(); },
+};
+
+function previewUpdateRow(button) {
+  if (!updatePreview) return settingRow('应用更新', '已是最新版', '');
+  if (updatePreview === 'failed') return settingRow('应用更新', '无法检查更新', button('retry-update', '重试'));
+  const status = { available: '', downloading: '正在下载…', ready: '已准备好安装' };
+  const action = { available: button('download-update', '下载更新'), ready: button('install-update', '安装并重启') };
+  return '<div class="update-release">' + settingRow('hearthread 0.2.0 可用', status[updatePreview] || '', action[updatePreview] || '') + '<div class="update-notes"><h2>阅读体验</h2><ul><li>调整字号后，再次打开书籍会回到上次阅读的段落。</li><li>在单页与双页之间切换时保留当前页。</li></ul></div></div>';
+}
 const preferenceIcons={appearance:'sun',reading:'book',language:'language',storage:'storage',shortcuts:'keyboard',about:'info'};
 function preferencesContent() {
   const button=(action,label)=>`<button class="pref-action" data-action="${action}">${label}</button>`;
@@ -2456,7 +2501,7 @@ function preferencesContent() {
     return group('键盘操作',[['搜索图书',mod+' K'],['导入书籍',mod+' O'],['书内搜索',mod+' F'],['翻页','← / →'],['关闭面板','Esc']].map(([name,key])=>settingRow(name,'',`<button class="key" data-shortcut="${name}">${key}</button>`)).join(''));
   }
   return `<div class="product-signature"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 4 15 10V19L25 13V4L35 10V36L25 30V21L15 27V36L5 30Z"/></svg><strong>hearthread</strong><small>交互设计预览 · v0.1</small></div>`+
-    group('',settingRow('应用更新','',button('check-update','检查更新'))+settingRow('开源项目与字体','',button('licenses','查看许可')));
+    group('',previewUpdateRow(button))+group('',settingRow('开源项目与字体','',button('licenses','查看许可')));
 }
 function showLicenseDialog() {
   const text=['project-licenses','font-licenses'].map(id=>document.getElementById(id).textContent).join('\n\n');
@@ -2751,7 +2796,7 @@ const actions={
 'book-rename':renameBookDialog,
 'confirm-rename':()=>{const name=document.querySelector('#new-name').value.trim();if(!name){toast('名称不能为空');return}books.find(b=>b.id===actionIds[0]).title=name;closeModal();render();void 0},
 'toc':()=>{readerPanel=readerPanel==='toc'?'':'toc';render()},'typography':()=>{readerPanel=readerPanel==='type'?'':'type';render()},'reader-search':()=>{readerPanel='search';render();document.querySelector('#book-query')?.focus()},'panel-close':()=>{readerPanel='';render()},'paper-toggle':()=>{paper=paper==='dark'?'light':'dark';render()},'focus':()=>{focusMode=!focusMode;readerPanel='';render()},'prev':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:-innerHeight*.8,behavior:'auto'});return}chapter=Math.max(1,chapter-1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'next':()=>{if(route==='pdf'){info('PDF 设计样张','当前仅展示第 3 页的排版示意，正式版会支持真实页面导航。');return}if(route==='markdown'){document.querySelector('.reading-layer').scrollBy({top:innerHeight*.8,behavior:'auto'});return}chapter=Math.min(4,chapter+1);render();document.querySelector('.reading-layer')?.scrollTo(0,0)},'reset-type':()=>{fontSize=16;leading=1.5;paper='light';render()},'scroll-mode':()=>toast('连续滚动 / 当前预览方式'),'page-mode':()=>info('分页阅读','正式版会支持分页与连续滚动，并在切换后保持文字位置。设计稿暂以章节切换预览阅读节奏。'),'clear-search':()=>{query='';render();document.querySelector('#global-query')?.focus()},
-'clear-history':()=>info('清空阅读历史','正式版可清除访问历史，同时保留每本书的阅读进度。设计稿保留样例供评审。'),'custom-font':()=>info('导入字体','正式版支持 OTF、TTF、WOFF2；字体保存在图书扩展目录，并检查可用字重与字符覆盖。'),'language-pack':()=>info('导入语言包','使用带版本号与语言代码的翻译文件；缺失条目回退到内置语言。'),'library-location':()=>toast('桌面应用会在系统文件管理器中打开图书目录'),'export-library':()=>info('导出全部图书','备份将包含书籍、文件夹、阅读位置、个人设置与自定义资源。正式版会在写入完成后校验备份。'),'restore-library':()=>info('从备份恢复','正式版先验证备份版本与内容，再在独立目录中恢复，不直接覆盖现有图书数据。'),'check-update':()=>info('当前是设计预览','尚未构建可更新的应用。正式版在 macOS、Windows 使用签名更新，iOS、Android 打开对应应用商店。'),'licenses':showLicenseDialog,'retry-save':()=>toast('保存恢复状态示例 / 未执行磁盘写入')};
+'clear-history':()=>info('清空阅读历史','正式版可清除访问历史，同时保留每本书的阅读进度。设计稿保留样例供评审。'),'custom-font':()=>info('导入字体','正式版支持 OTF、TTF、WOFF2；字体保存在图书扩展目录，并检查可用字重与字符覆盖。'),'language-pack':()=>info('导入语言包','使用带版本号与语言代码的翻译文件；缺失条目回退到内置语言。'),'library-location':()=>toast('桌面应用会在系统文件管理器中打开图书目录'),'export-library':()=>info('导出全部图书','备份将包含书籍、文件夹、阅读位置、个人设置与自定义资源。正式版会在写入完成后校验备份。'),'restore-library':()=>info('从备份恢复','正式版先验证备份版本与内容，再在独立目录中恢复，不直接覆盖现有图书数据。'),...updateActions,'licenses':showLicenseDialog,'retry-save':()=>toast('保存恢复状态示例 / 未执行磁盘写入')};
 Object.assign(actions,{
  'toggle-nav':()=>{if(drawerViewport.matches){mobileNav=!mobileNav}else{navCompact=!navCompact}render();document.querySelector(mobileNav?'.studio-nav button':'[data-action=toggle-nav]')?.focus()},
 

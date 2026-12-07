@@ -87,6 +87,31 @@ EPUB 导入复用阅读引擎已解析的清单和 ZIP 中央目录。读取封�
 
 更新优化版 EPUB 引擎时，可执行 `node scripts/vendor-epub.mjs ../foliate-js`。脚本读取指定仓库 HEAD 的已提交文件，保存提交号到 `public/foliate/REVISION`。打包副本中的注释只描述引擎行为。升级后应复测固定版式、长章节、选词、跳转及阅读位置恢复。
 
+## 桌面软件更新
+
+桌面端沿用 GitHub Releases 分发。首版按现有构建矩阵支持 Apple Silicon macOS 和 x64 Windows，使用 Tauri 2 官方 updater 检查稳定版、下载整包并验签。Handy 将固定的 `releases/latest/download/latest.json` 和公钥一起编入客户端；SpeakoFlow 等待平台任务结束后，用即将发布的文件验证签名，再提交一份完整清单。hearthread 采用这两种做法，一个公开的 Release 即可同时服务首次安装和后续升级。[Handy 配置](https://github.com/cjpais/Handy/blob/81acb85ccc0a08e920e00264edb0c32a08213066/src-tauri/tauri.conf.json) · [SpeakoFlow 发布工作流](https://github.com/AbhishekBarali/SpeakoFlow/blob/5a79218e4dce291c08ed5a07848413c63c416207/.github/workflows/updater-manifest.yml) · [Tauri Updater](https://v2.tauri.app/plugin/updater/)
+
+### 发布
+
+1. 推送形如 `v0.1.1` 的稳定版标签触发 `.github/workflows/release.yml`。核对标签、Tauri、Cargo 和前端包的版本一致。为同一标签创建一个草稿，使用固定提交的 `tauri-action` 构建正式安装包，桌面构建打开 `bundle.createUpdaterArtifacts`。首个带更新器的版本由用户手动安装。[tauri-action 发布参数](https://github.com/tauri-apps/tauri-action/blob/1deb371b0cd8bd54025b384f1cd735e725c4060f/README.md)
+2. Apple Silicon 用户用 DMG 首装，应用保留 `bundle.macOS.signingIdentity` 的本地 ad-hoc 签名，当前版本未经 Apple 公证。Windows x64 用户用未做 Authenticode 签名的 NSIS 安装包首装。从 GitHub 下载后，macOS 首次打开可能提示无法验证开发者，Windows 可能提示发布者未知。应用内更新使用 macOS 的 `.app.tar.gz` 或 Windows 的 `-setup.exe`，两个产物分别由同一把 Tauri 私钥签名，客户端用内置公钥验签。[更新包及签名](https://v2.tauri.app/plugin/updater/)
+3. 使用 `tauri-action` 自带的清单生成和上传能力。发布草稿前核对 `latest.json` 中的版本、更新说明、发布日期，以及 `darwin-aarch64` 和 `windows-x86_64` 各自固定到该标签的下载 URL 和签名内容。用客户端公钥核验草稿中对应包的实际字节及签名版本，两个平台都通过后才将草稿发布为 Latest。发布失败可在原草稿重试，预发布和移动端单独发版都不移动桌面稳定版入口。
+4. 客户端的固定入口为 `https://github.com/Easekind/hearthread/releases/latest/download/latest.json`，前提是发布资产允许匿名下载。Rust updater 2.14.1 支持 `requireSignedVersion`，仓库所用的 Tauri CLI 2.12.6 可将版本写入签名。客户端启用该校验，并沿用仅接受更高版本的默认策略。已安装用户遇到有缺陷的版本时，发布更高补丁号的修正版。[updater 2.14.1 配置](https://github.com/tauri-apps/plugins-workspace/blob/128190689dbe59b59d344e01bf07b00862aa3791/plugins/updater/src/config.rs) · [CLI 2.12.6 签名实现](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.6/crates/tauri-cli/src/helpers/updater_signature.rs)
+
+首次发布前使用 `bun run tauri signer generate -w <密钥路径>` 在仓库外生成并备份密钥。将生成的 `.pub` 文件内容写入仓库 Actions 变量 `TAURI_UPDATER_PUBLIC_KEY`，私钥内容和口令分别写入 secrets `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。发布构建将公钥嵌入客户端。本地验证使用独立测试密钥，以 `tauri build --config` 覆盖 `plugins.updater.pubkey` 和测试清单地址。
+
+发布任务使用工作流自身的 `GITHUB_TOKEN` 读写草稿资产。平台任务依次合并清单。发布前读取同一标签的 Release 草稿正文，写入清单的 `notes` 字段，并将资产地址转换成该标签下的公开下载链接。读者点击「查看更新」即可在下载前阅读这份说明。
+
+### 客户端与验收
+
+桌面应用每次冷启动，在主界面可交互后通过原生 updater 异步检查一次稳定版。书库加载、打开书籍和续读都可与检查同时进行。切换页面或重新打开设置复用本次检查结果。已是最新版时保持界面安静；断网、超时或清单不可用时，在「设置 → 关于与更新」记录本次检查失败并提供重试。版本号从 Tauri 的 `getVersion()` 读取。
+
+发现新版时，书库顶栏下方显示一条可关闭的提示，例如「hearthread 0.2.0 可用」，附「查看更新」和「稍后」。如果检查完成时读者已经打开正文，返回书库时再显示提示。选择「稍后」后，本次启动仍可从「关于与更新」查看该版本。读者查看更新说明后可下载，界面显示进度，验签通过后提供「安装并重启」。阅读器返回书库前提交阅读位置，安装与重启经过同一条书库写入队列。插件权限限定到桌面主窗口。
+
+GitHub 分发的 Android APK 可在设置中提供发布页入口，由浏览器下载并由系统确认安装；正式包固定应用 ID、沿用发布签名、递增 `versionCode`。若后续上架 Google Play，由商店管理该渠道的更新。iOS 测试版通过 TestFlight，正式版通过 App Store；公开渠道就绪后再展示对应入口。[Android 更新条件](https://developer.android.com/google/play/app-updates) · [TestFlight](https://developer.apple.com/testflight/)
+
+交互稿可用 `docs/design/v0.1/index.html?update=available` 预览书库提示与下载、确认操作。用隔离的测试发布入口和测试密钥，在两个桌面平台分别首装 N、导入真实书籍、翻页并退出。提供 N+1 后重启应用，验证无须进入设置即可看到版本提示，完成升级后核对版本、书架、原件和续读位置。另测检查未完成即进入阅读、选择「稍后」后返回书库、同版本、断网和超时，确认均可正常阅读且一次启动只自动检查一次。覆盖下载中断、错误签名、签名版本不符，以及一个平台缺包时草稿无法发布。将实际平台和观察结果记入验收记录。
+
 ## 默认书库
 
 新书库有三本未读书。EPUB《瓦尔登湖（节选）》选自前八章，每章取前十六个完整段落或该章全文，中文标题用于目录，正文保留英文。PDF《建筑的七盏明灯（节选）》收录导言、牺牲之灯、真实之灯与原版四幅图。Markdown《论语》收录全二十篇，保留转录数据的许可说明。所有原件随应用离线分发。[《瓦尔登湖》底本](https://www.gutenberg.org/ebooks/205) · [《建筑的七盏明灯》底本](https://www.gutenberg.org/ebooks/35898) · [《论语》转录数据](https://github.com/chinese-poetry/chinese-poetry/tree/master/论语)

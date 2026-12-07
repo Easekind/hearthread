@@ -20,6 +20,24 @@ body{font-optical-sizing:auto;letter-spacing:normal}
 .nav-item.is-current{background:var(--selected-nav);box-shadow:0 1px 3px rgba(36,35,31,.09)}
 
 .nav-item.is-current svg{color:var(--brand-thread)}
+
+.update-banner {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 var(--desk-gutter);padding:10px 14px;background:var(--color-paper-2);border-radius:12px;font-size:14px}
+.update-banner strong {flex:1 1 auto;font-weight:600}
+.update-release .setting-row > div {font-weight:600;font-size:.96rem}
+.update-release .setting-row small {font-weight:400}
+.update-release .pref-action {background:var(--color-ink);color:var(--color-paper);font-weight:550}
+.update-release .update-notes {border-top:1px solid var(--material-edge);padding:16px 0 20px;color:var(--color-ink);font:400 .875rem/1.65 var(--font-ui);overflow-wrap:anywhere}
+.update-notes p {white-space:pre-line}
+.update-notes :is(p,ul,ol,pre,blockquote,table) {margin:0}
+.update-notes > * + * {margin-block-start:.75em}
+.update-release .update-notes :is(h1,h2,h3,h4,h5,h6) {display:block;color:inherit;font:650 1rem/1.4 var(--font-ui);letter-spacing:normal;margin:1.25em 0 .35em}
+.update-release .update-notes > :first-child {margin-top:0}
+.update-notes :is(ul,ol) {padding-inline-start:1.45em;list-style:revert}
+.update-notes li + li {margin-block-start:.25em}
+.update-notes pre {white-space:pre-wrap}
+.update-notes a {color:inherit;text-decoration:underline;text-underline-offset:.16em}
+.update-notes table {width:100%;table-layout:fixed;border-collapse:collapse}
+.update-notes :is(th,td) {padding:.25em;border-bottom:1px solid var(--material-edge);text-align:start}
 .studio-topbar{height:76px}.topbar-left{margin-right:auto}.studio-search{width:min(19rem,38%);border-radius:12px}
 .import-button{border-radius:12px}.import-button,.studio-search{background:var(--color-paper-2)}
 .heading-name h1{font-size:clamp(1.9rem,2.5vw,2.5rem);line-height:1.12;letter-spacing:-.036em;font-weight:680}
