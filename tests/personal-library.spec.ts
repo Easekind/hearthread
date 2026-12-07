@@ -67,7 +67,7 @@ for (const format of ["EPUB", "PDF"] as const) {
       await expect(entries.nth(5)).toHaveAttribute("aria-current", "location");
       await expect(entries.nth(5)).toBeInViewport();
     }
-    await page.getByRole("button", { name: "返回书库" }).click();
+    await page.getByRole("button", { name: "返回图书" }).click();
     await expect(page.locator(".reading-layer")).toHaveCount(0);
     await page.reload();
     await page.locator('[data-focus-book="' + id + '"]').dblclick();

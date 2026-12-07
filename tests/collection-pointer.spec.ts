@@ -52,7 +52,7 @@ test("经过新建分类后仍能返回删除菜单，Esc 和外部点击仍可�
   await expect(actions).toHaveCount(0);
   await expect(page.locator(".collection-options")).toBeVisible();
   await crossFooter();
-  await page.getByRole("heading", { name: "我的书库" }).click();
+  await page.getByRole("heading", { name: "我的图书" }).click();
   await expect(actions).toHaveCount(0);
   await page.locator("#collection-filter").click();
   const count = await page.locator(".collection-row").count();

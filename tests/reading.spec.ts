@@ -23,7 +23,7 @@ async function tools(page: Page) {
   await expect(page.locator(".reader-loading")).toHaveCount(0);
   await page.locator(".reading-layer").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "返回书库" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "返回图书" })).toBeVisible();
 }
 test("Markdown file import, search, resume, deduplication and byte-for-byte export", async ({
   page,
@@ -74,7 +74,7 @@ test("Markdown file import, search, resume, deduplication and byte-for-byte expo
   await page.locator("#book-results button").click();
   await expect(next).toBeEnabled();
   await expect.poll(() => readingPage(page)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await expect(page.locator(".reading-layer")).toHaveCount(0);
   await page.reload();
   await page
@@ -96,7 +96,7 @@ test("Markdown file import, search, resume, deduplication and byte-for-byte expo
   await page.getByRole("button", { name: "上一页" }).click();
   await expect.poll(offset).toBeLessThan(previous);
   const saved = await offset();
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await expect(spread).toHaveCount(0);
   await page.reload();
   await page
@@ -152,7 +152,7 @@ test("长篇 EPUB 的阅读进度在书墙、续读栏和列表均保留一位�
   await tools(page);
   await page.getByRole("button", { name: "下一页", exact: true }).click();
   await expect(page.locator(".page-position")).toHaveText("第 2 页");
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await expect(card.locator(".wall-meta")).toContainText("0.2%");
   await card.locator(".wall-select").click();
   await expect(page.locator(".reading-dock")).toContainText("已读 0.2%");
@@ -273,7 +273,7 @@ test("EPUB repagination, contents and CFI resume", async ({ page }) => {
   );
   await page.getByRole("button", { name: "关闭目录" }).click();
 
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await expect(page.locator(".reading-layer")).toHaveCount(0);
   await page.reload();
   await page.locator('[data-focus-book="' + id + '"]').dblclick();
@@ -430,7 +430,7 @@ test("fixed-layout EPUB respects page layout at tablet width", async ({
   await expect(next).toBeDisabled();
   await expect(prev).toBeEnabled();
   await expect(page.locator(".page-position")).toHaveText("第 3–4 页");
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await expect(page.locator(".reading-layer")).toHaveCount(0);
   await page.reload();
   await page.locator('[data-focus-book="' + id + '"]').dblclick();
@@ -567,7 +567,7 @@ for (const layout of ["单屏", "双屏"]) {
     await toc.click();
     await page.locator(".contents-list button").first().click();
     await expect(visibleFrame.locator("h1")).toHaveText("我生活的地方");
-    await page.getByRole("button", { name: "返回书库" }).click();
+    await page.getByRole("button", { name: "返回图书" }).click();
     await book.dblclick();
 
     await expect(visibleFrame.locator("h1")).toHaveText("我生活的地方");
@@ -625,7 +625,7 @@ for (const layout of ["单屏", "双屏"]) {
     await expect(
       page.locator(".contents-list [aria-current=location] span"),
     ).toHaveText("标题 35");
-    await page.getByRole("button", { name: "返回书库" }).click();
+    await page.getByRole("button", { name: "返回图书" }).click();
     await page
       .getByRole("button", { name: "选择 章节", exact: true })
       .dblclick();
@@ -964,7 +964,7 @@ test("瓦尔登湖双屏跨章时反复打开目录保留选中的章首", async
   await turn("next");
   await checkMenu("阅读");
 
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await expect(page.locator(".reading-layer")).toHaveCount(0);
   await page.reload();
   await page.locator('[data-focus-book="1"]').dblclick();
@@ -1004,7 +1004,7 @@ for (const [id, format] of [
     await page.getByRole("button", { name: "关闭" + display }).click();
     await expect(label).toHaveText("第 1–2 页");
     await wheel(930, 400, 160, "第 3–4 页");
-    await page.getByRole("button", { name: "返回书库" }).click();
+    await page.getByRole("button", { name: "返回图书" }).click();
     await page.locator('[data-focus-book="' + id + '"]').dblclick();
     await expect(label).toHaveText("第 3–4 页");
   });
@@ -1078,7 +1078,7 @@ test("导入 EPUB 跨未读章节跳转后按实际排版累计页码", async ({
   await page.mouse.move(710, 360);
   await page.mouse.wheel(0, 160);
   await expect(label).toHaveText("第 11 页");
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await expect(page.locator(".reading-layer")).toHaveCount(0);
   await page.reload();
   await page.locator('[data-focus-book="' + id + '"]').dblclick();
@@ -1223,7 +1223,7 @@ for (const [file, mime, term] of [
     await field.fill("unmatchable-4278");
     await expect(page.locator("#book-results")).toContainText("没有找到");
     await expect.poll(marked).toEqual([]);
-    await page.getByRole("button", { name: "返回书库" }).click();
+    await page.getByRole("button", { name: "返回图书" }).click();
     await expect(page.locator(".reading-layer")).toHaveCount(0);
     await page.locator('[data-focus-book="' + id + '"]').dblclick();
     await expect(page.locator(".page-position")).toHaveText(/第 .+ 页/);

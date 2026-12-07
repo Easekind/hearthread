@@ -99,7 +99,7 @@ for (const width of [1440, 390]) {
         page.getByRole("button", { name: "界面语言，简体中文" }),
       ).toBeVisible();
       await page.reload();
-      await expect(page).toHaveTitle("hearthread · 书库");
+      await expect(page).toHaveTitle("hearthread · 图书");
       await page.getByRole("button", { name: "关闭面板" }).click();
       await page
         .getByRole("button", { name: "选择 原文 stays", exact: true })

@@ -33,7 +33,7 @@ function importModal() {
       const key = title.toLowerCase();
       const exists = books.some(b=>!b.deleted && b.type===type && (b.importPreview ? b.en : b.title).toLowerCase()===key);
       if (queue.some(f=>f.name===file.name)) continue;
-      queue.push({source:file,name:file.name,title,type,size:file.size,issue:!type || !file.name.includes('.')?'格式不支持':exists?'书库中已有':''});
+      queue.push({source:file,name:file.name,title,type,size:file.size,issue:!type || !file.name.includes('.')?'格式不支持':exists?'图书已存在':''});
     }
     // Two filename extensions can represent the same Markdown book.
     const seen = new Set();

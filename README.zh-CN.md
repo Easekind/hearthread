@@ -6,7 +6,7 @@ Hearthread 是一款本地优先的个人资料库，面向 macOS、Windows、iO
 
 ![英文界面下的书墙，展示英文书籍封面](docs/images/library.png)
 
-![Walden 第一章的英文阅读页](docs/images/reader.png)
+![《Walden》双页并排阅读，底部工具栏显示目录、翻页和排版控件](docs/images/reader.png)
 
 ## 主要功能
 

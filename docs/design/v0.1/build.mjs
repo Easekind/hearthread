@@ -15,7 +15,7 @@ replace(
 );
 replace(
   "<title>hearthread v0.8 / Modern Library</title>",
-  "<title>hearthread · 书库 v0.1</title>",
+  "<title>hearthread · 图书 v0.1</title>",
 );
 replace("shellTheme='dark'", "shellTheme='light'");
 replace("fontSize=20,leading=1.95", "fontSize=16,leading=1.5");
@@ -496,4 +496,14 @@ const oldPreview = html.indexOf("function readerSpecimen(b,isPdf,isMd)");
 if (oldPreview >= 0)
   html = html.slice(0, oldPreview) + html.slice(html.indexOf("\n", oldPreview));
 replace("view==='grid'?spatialShelf(list):bookList(list)", "pagedShelf(list)");
+html = html
+  .replaceAll("单页书库", "单页图书界面")
+  .replaceAll("空书库", "暂无图书")
+  .replaceAll("书库文件夹", "图书存储文件夹")
+  .replaceAll("其余书籍已加入书库", "其余图书已导入")
+  .replaceAll("已在书库中", "图书已存在")
+  .replaceAll("书库中没有新增真实文件", "没有导入新的图书文件")
+  .replaceAll("导出完整书库", "导出全部图书")
+  .replaceAll("不直接覆盖当前书库", "不直接覆盖现有图书数据")
+  .replaceAll("书库", "图书");
 fs.writeFileSync(new URL("index.html", import.meta.url), html);

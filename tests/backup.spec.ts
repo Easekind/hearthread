@@ -25,7 +25,7 @@ test("export library and restore into a fresh local store", async ({
   await markdown(page).locator("h1").click();
   await page.getByRole("button", { name: "阅读排版", exact: true }).click();
   await page.getByRole("button", { name: "双屏", exact: true }).click();
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "跟随系统" }).click();
   await page.getByRole("button", { name: "阅读排版", exact: true }).click();
@@ -120,7 +120,7 @@ test("export library and restore into a fresh local store", async ({
       "valid hearthread SQLite catalog",
     );
     await picker.setInputFiles(file);
-    await expect(fresh.getByRole("status")).toContainText("书库已恢复");
+    await expect(fresh.getByRole("status")).toContainText("图书已恢复");
     await fresh.getByRole("button", { name: "外观", exact: true }).click();
     await expect(
       fresh.getByRole("button", { name: "跟随系统" }),

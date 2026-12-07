@@ -30,7 +30,7 @@ for (const theme of ["素白", "暖纸", "墨夜"]) {
         page.locator(".preferences-nav [aria-current=page]"),
       );
       await page.getByRole("button", { name: "关闭面板" }).click();
-      const brand = page.getByRole("button", { name: "hearthread 书库" });
+      const brand = page.getByRole("button", { name: "hearthread 图书" });
       await brand.hover();
       await expect(brand).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       for (const selector of [

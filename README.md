@@ -6,7 +6,7 @@ Hearthread is a local-first personal library for macOS, Windows, iOS and Android
 
 ![English book covers on the library shelf](docs/images/library.png)
 
-![Reading the opening chapter of Walden](docs/images/reader.png)
+![Walden in a two-page spread with the reading toolbar visible](docs/images/reader.png)
 
 ## Features
 
