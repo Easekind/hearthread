@@ -487,34 +487,70 @@
           "selected Markdown heading",
         );
         await click('button[aria-label="关闭目录"]');
-        await click('button[aria-label="书内搜索"]');
-        const field = query('input[type="search"][aria-label="搜索本书"]');
+      }
+      const term = { MD: "阅读进度", EPUB: "pond", PDF: "Architecture" }[
+        book.type
+      ];
+      function editSearch(field, value) {
         Object.getOwnPropertyDescriptor(
           HTMLInputElement.prototype,
           "value",
-        ).set.call(field, "阅读进度");
+        ).set.call(field, value);
         field.dispatchEvent(new Event("input", { bubbles: true }));
-        const group = await until(
-          () =>
-            Array.from(document.querySelectorAll(".search-group")).find(
-              (el) =>
-                el.querySelector("summary span").textContent === "随笔 30",
-            ),
-          "chapter search group",
-        );
-        group.querySelector(".search-hit").click();
-        await until(
-          () =>
-            pages().some(({ doc }) => {
-              const found = doc.defaultView.CSS.highlights.get("found-passage");
-              return (
-                found &&
-                [...found].some((range) => range.toString() === "阅读进度")
-              );
-            }),
-          "selected passage highlight",
-        );
       }
+      async function openSearch() {
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "f", metaKey: true }),
+        );
+        return until(() => query(".room-search input"), "open book search");
+      }
+      editSearch(await openSearch(), term);
+      const hit = await until(() => {
+        if (book.type !== "MD") return query(".search-hit");
+        return Array.from(document.querySelectorAll(".search-group"))
+          .find(
+            (el) => el.querySelector("summary span").textContent === "随笔 30",
+          )
+          ?.querySelector(".search-hit");
+      }, "find passage");
+      hit.click();
+      const range = await until(() => {
+        for (const { doc } of pages()) {
+          const found = doc.defaultView.CSS.highlights.get("found-passage");
+          const match =
+            found &&
+            [...found].find(
+              (r) => r.toString().toLowerCase() === term.toLowerCase(),
+            );
+          if (match) return match;
+        }
+      }, "highlight matched text");
+      const field = await openSearch();
+      const doc = range.startContainer.ownerDocument;
+      const selection = doc.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      if (
+        selection.toString() !== range.toString() ||
+        !doc.defaultView.CSS.highlights.has("found-passage")
+      )
+        throw Error(
+          "Missing selection or highlight before clearing " + book.type,
+        );
+      editSearch(field, "");
+      await until(
+        () =>
+          pages().some((page) => page.doc === doc) &&
+          pages().every(
+            ({ doc }) =>
+              doc.getSelection().isCollapsed &&
+              !doc.defaultView.CSS.highlights.has("found-passage"),
+          ) &&
+          query("#book-results")?.childElementCount === 0,
+        "clear selection and highlight",
+      );
+      await note(book.type + " cleared selection and highlight");
+      await click('button[aria-label="关闭书内搜索"]');
       await sleep(400);
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       await until(() => !query(".reading-layer"), "close reader");

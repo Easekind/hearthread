@@ -1196,6 +1196,30 @@ for (const [file, mime, term] of [
       .locator(".book-surface")
       .screenshot({ path: info.outputPath("active-match.png") });
     await open.click();
+    const view = page.locator("foliate-view");
+    await view.evaluate((el) => {
+      for (const { doc } of (el as EpubView).renderer.getContents()) {
+        const highlight = doc.defaultView?.CSS.highlights.get("found-passage");
+        if (!highlight) continue;
+        const [range] = highlight;
+        const selection = doc.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range as Range);
+        break;
+      }
+    });
+    const selectedText = () =>
+      view.evaluate((el) =>
+        (el as EpubView).renderer
+          .getContents()
+          .map(({ doc }) => doc.getSelection()?.toString())
+          .filter(Boolean),
+      );
+    await expect.poll(selectedText).toContain(expected);
+    await field.clear();
+    await expect(page.locator("#book-results")).toBeEmpty();
+    await expect.poll(marked).toEqual([]);
+    await expect.poll(selectedText).toEqual([]);
     await field.fill("unmatchable-4278");
     await expect(page.locator("#book-results")).toContainText("没有找到");
     await expect.poll(marked).toEqual([]);

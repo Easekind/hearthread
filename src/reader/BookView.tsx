@@ -415,8 +415,9 @@ export default function BookView(props: EngineProps) {
         {
           turn,
           cancelTurn: turns.cancel,
-          clearHighlight() {
+          clearHighlight(clearSelection) {
             activeHit = undefined;
+            if (clearSelection) node.deselect();
             highlightHit(node);
           },
           go: (target, hit) => {
