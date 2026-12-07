@@ -37,7 +37,7 @@ test("导入 PDF 时优先采用 XMP 署名，保存作者并支持搜索", asyn
   await expect(page.locator(".room-identity small")).toHaveText("林墨、Ada Ng");
   await page.getByRole("button", { name: "下一页", exact: true }).click();
   await expect(page.locator(".page-position")).toHaveText("第 2 页");
-  await page.getByRole("button", { name: "返回书库" }).click();
+  await page.getByRole("button", { name: "返回图书" }).click();
   await card("xmp-authors").dblclick();
   await expect(
     pdfPages(page).first().contentFrame().getByText("Second page"),

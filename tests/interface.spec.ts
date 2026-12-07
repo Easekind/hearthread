@@ -11,7 +11,7 @@ for (const [width, height] of [
     async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto("/?q=Walden");
-      const input = page.getByRole("searchbox", { name: "搜索书库" });
+      const input = page.getByRole("searchbox", { name: "搜索图书" });
       const titles = page.locator(".wall-title");
       const clear = page.getByRole("button", { name: "清除搜索" });
       await expect(input).toHaveValue("Walden");
@@ -100,7 +100,7 @@ test("manage, find and restore a deleted book", async ({ page }) => {
   await page.getByText("重命名", { exact: true }).click();
   await page.getByLabel("书籍名称").fill("林间读本");
   await page.getByRole("button", { name: "保存", exact: true }).click();
-  await page.getByRole("searchbox", { name: "搜索书库" }).fill("林间读本");
+  await page.getByRole("searchbox", { name: "搜索图书" }).fill("林间读本");
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await page.getByRole("button", { name: "管理藏书" }).click();
   await page.getByRole("button", { name: "全选", exact: true }).click();
@@ -128,7 +128,7 @@ test("system appearance and typography sliders persist between surfaces", async 
   page,
 }) => {
   await page.goto("/#settings");
-  const choices = page.getByRole("group", { name: "书库外观" });
+  const choices = page.getByRole("group", { name: "图书页面外观" });
   const system = choices.getByRole("button", { name: "跟随系统" });
   await expect(choices.getByRole("button")).toHaveCount(4);
   await page.emulateMedia({ colorScheme: "light" });

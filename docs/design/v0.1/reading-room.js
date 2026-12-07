@@ -122,7 +122,7 @@ function reader() {
   const navigation=tool('prev','previous','上一页')+'<span class="page-position">第 1 页</span>'+tool('next','next','下一页');
   return `<main class="reader reading-room ${focusMode?'is-focus':''}" data-paper="${resolvedPaper()}" data-page-layout="${pageLayout}" style="${paperStyle}">
     <button class="reading-tools-access" data-action="show-reading-tools" ${focusMode?'':'hidden'}>显示阅读工具</button>
-    <header class="room-head" ${focusMode?'inert':''}><button class="room-back" aria-label="返回书库" data-route="library">${icon('back')}<span>书库</span></button>
+    <header class="room-head" ${focusMode?'inert':''}><button class="room-back" aria-label="返回图书" data-route="library">${icon('back')}<span>图书</span></button>
     <div class="room-identity"><strong>${esc(book.title)}</strong><small>${esc(book.author.replace(' / 示例文档',''))}</small></div>
     <div class="room-actions">${tool('reader-search','search','书内搜索')}</div></header>
     ${epub?content:`<div class="text-document" data-format="${route}" data-layout="${pageLayout}">${content}</div>`}

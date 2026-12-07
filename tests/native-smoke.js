@@ -189,7 +189,7 @@
       );
       log.push("reopened original Markdown with its selected heading");
       await click('button[aria-label="关闭目录"]');
-      await click('button[aria-label="返回书库"]');
+      await click('button[aria-label="返回图书"]');
       const remove = async () => {
         const menu = await until(
           () => query('[data-book-menu="' + digest + '"]'),
@@ -448,7 +448,7 @@
           () => pages()[0]?.index === 1 && content(".textLayer")?.textContent,
           "read PDF page two",
         );
-        await click('button[aria-label="返回书库"]');
+        await click('button[aria-label="返回图书"]');
         await until(() => !query(".reading-layer"), "close PDF");
         await click('[data-focus-book="' + book.id + '"]');
         await click(".read-button");

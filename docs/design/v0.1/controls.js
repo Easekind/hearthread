@@ -393,7 +393,7 @@ window.addEventListener('scroll', event => {
 }, true);
 
 function emptyLibrary() {
-  let title='书库里还没有书', description='可以导入 EPUB、PDF 或 Markdown。';
+  let title='还没有图书', description='可以导入 EPUB、PDF 或 Markdown。';
   let action='import', label='导入书籍', symbol='library';
   if (query.trim()) {
     title='没有找到匹配的书籍';

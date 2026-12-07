@@ -11,7 +11,7 @@ function renameBookDialog(trigger) {
   libraryDialog('重命名书籍',`<div class="dialog-field">
     <label for="new-name">书籍名称</label>
     <input class="field-input" enterkeyhint="done" id="new-name" value="${esc(book.title)}" maxlength="120"></div>
-    <p class="dialog-note">仅更改书库中的显示名称。</p>`,'保存','data-action="confirm-rename"');
+    <p class="dialog-note">仅更改图书的显示名称。</p>`,'保存','data-action="confirm-rename"');
 }
 
 function selectedBooksSummary(ids) {
@@ -31,7 +31,7 @@ function moveModal(ids) {
 function deleteModal(ids) {
   actionIds=ids;
   libraryDialog('删除藏书',`${selectedBooksSummary(ids)}
-    <p class="dialog-note">可在 8 秒内撤销。到期永久删除书库副本和阅读记录。</p>`,
+    <p class="dialog-note">可在 8 秒内撤销。到期永久删除图书副本和阅读记录。</p>`,
     '删除 '+ids.length+' 本书','data-action="confirm-delete"',true);
 }
 
