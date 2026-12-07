@@ -56,6 +56,7 @@ export interface EpubView extends HTMLElement {
     showTextStart: boolean;
   }): Promise<void>;
   close(): void;
+  deselect(): void;
   goTo(t: string | number): Promise<void>;
   getCFI(index: number, range?: Range): string;
   resolveCFI(cfi: string): {

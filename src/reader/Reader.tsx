@@ -452,8 +452,9 @@ export default function Reader({
                     placeholder={t("reader.search")}
                     value={query}
                     onChange={(e) => {
-                      engine.current?.clearHighlight();
-                      setQuery(e.target.value);
+                      const value = e.target.value;
+                      engine.current?.clearHighlight(!value.trim());
+                      setQuery(value);
                     }}
                   />
                 </label>

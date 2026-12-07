@@ -23,7 +23,7 @@ export interface ReaderEngine {
   cancelTurn(): void;
   turn(direction: number): void;
   go(target: string | number, hit?: SearchHit): void;
-  clearHighlight(): void;
+  clearHighlight(clearSelection: boolean): void;
   search(query: string, signal: AbortSignal): Promise<SearchHit[]>;
 }
 export interface EngineProps {

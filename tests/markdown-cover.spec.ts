@@ -71,7 +71,7 @@ for (const [width, height] of [
         states.push(state);
       }
       expect([...new Set(states.map((x) => x.color))]).toEqual([
-        "rgb(255, 255, 255)",
+        "rgb(220, 205, 178)",
       ]);
       coverStates.push(states);
       await expect(page.locator("#toast-root .toast")).toHaveCount(0, {
@@ -94,7 +94,7 @@ for (const [width, height] of [
         .all())
         await expect(jacket).toHaveCSS(
           "background-color",
-          "rgb(255, 255, 255)",
+          "rgb(220, 205, 178)",
         );
       if (surface === "app") {
         const originals: string[] = [];
