@@ -55,6 +55,10 @@ Playwright 默认使用已安装的 Chrome。使用自带 Chromium 时，先运�
 
 调整架构、依赖或平台支持范围时，同步更新[架构笔记](docs/architecture.md)。在[验收记录](docs/verification/README.md)中写明实际运行的平台和环境、操作、观察结果，以及尚未验证的平台或任务。手机尺寸浏览器截图只用于布局对照，原生文件选择、触摸和持久化体验需在对应平台验证。
 
-## 提交 PR
+## 发布桌面稳定版
 
-每次创建 PR 时，优先使用 GitHub 插件，标题和正文均使用英文。如果插件报错，先向用户说明本次失败的原因，再切换到其他方式创建 PR。
+收到“发布桌面版 vX.Y.Z”后，统一使用 GitHub CLI（`gh`）管理 Release 和跟进 Actions。先用 `gh auth status --hostname github.com` 确认登录。仅要求准备发布时，止于草稿。首次签名配置见[架构笔记](docs/architecture.md#发布)。
+
+1. **整理发布说明。** 核对远端 `main` 目标提交的前端、Tauri 和 Cargo 版本，运行 `bun run check` 和 `bun run test:e2e tests/updates.spec.ts`。将读者可感知的变化写入 Markdown 文件，首版写主要功能、支持平台和安装方式。用 `gh release create "$tag" --draft --target "$sha" --title "hearthread $tag" --notes-file "$notes_file"` 创建草稿；已有同标签草稿时用 `gh release edit "$tag" --notes-file "$notes_file"` 更新正文。
+2. **推送标签。** 将 `vX.Y.Z` 指向已验证的提交，用 `git push origin "refs/tags/$tag"` 推送该标签。用 `gh run list` 找到对应标签和提交的[发布工作流](.github/workflows/release.yml)，再用 `gh run watch "$run_id" --exit-status` 等待结果。中断后复用已有运行，可恢复的失败用 `gh run rerun "$run_id" --failed` 重试。若同名标签指向其他提交，停止并报告冲突。
+3. **验收发布。** 用 `gh release view --json tagName,url,assets` 确认 Latest 指向本版，再匿名核对安装包下载和 `latest.json` 的版本、说明、双平台下载地址及签名。首版验证首装，后续版本从上一稳定版升级，核对重启后的版本、书架和续读位置。将标签、提交 SHA、Release 和 Actions 链接、实测结果及待验平台写入[验收记录](docs/verification/README.md)。

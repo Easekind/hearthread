@@ -410,3 +410,11 @@ Chrome 的 5 项更新用例通过，覆盖 1440 和 390 像素宽度下提示�
 在 Apple Silicon Mac 上启动独立的 0.1.1 验证包，从回环地址获取 0.1.2 的长说明。通过原生辅助功能按下「View update」，确认 WKWebView 显示「Download update」按钮和「书库与导入」标题。本次布局验证未覆盖 Windows 原生窗口。
 
 在 macOS 的 Chrome 中对「下载更新」执行鼠标移入和移出，覆盖素白、暖纸、墨夜三个主题。修正前，交互稿中三个主题的悬浮文字对比度均低于 1.3∶1；修正后分别为 12.57∶1、12.24∶1 和 14.42∶1。应用入口的回归用例检查悬浮态对比度至少为 4.5∶1，并确认移出后恢复原色。在 Apple Silicon 的 WKWebView 验证包中打开更新详情，实际悬浮英文按钮，确认底色略微变亮，文字仍清晰可读。
+
+## 2026 年 12 月 7 日 · 桌面首版 v0.1.0
+
+标签 `v0.1.0` 指向 `4e0bed465d594143f0d8572e74b6c5fa7472d8c1`。发布前 `bun run check` 和 8 项桌面更新用例通过。Windows x64 NSIS 和 Apple Silicon macOS 包均由 GitHub Actions 构建。macOS 首次排队因托管 runner 容量不足被取消，重试后构建成功。[构建记录](https://github.com/Easekind/hearthread/actions/runs/47795650340)
+
+自动发布作业在核对草稿资产地址时遇到 GitHub 临时分配的 `untagged-*` 路径。按草稿资产 ID 匹配实际文件名，用正式标签生成公开下载地址。在本机核对安装包摘要，使用正式公钥验证两端更新包签名和签名中的版本，将 Release 正文写入清单。通过 `gh` 上传清单，回读比对，公开同一草稿并设为 Latest。随后匿名下载 DMG、macOS 更新包、Windows 安装包和清单，逐一比对大小及 SHA-256，再次验签。客户端固定入口的清单与标签资产一致。[公开 Release](https://github.com/Easekind/hearthread/releases/tag/v0.1.0) · [客户端更新清单](https://github.com/Easekind/hearthread/releases/latest/download/latest.json)
+
+在 Apple Silicon、macOS 15.7.9 上验证公开 DMG 校验和，将应用复制到临时安装目录，核对 arm64 架构、ad-hoc 代码签名、应用标识和版本 0.1.0。启动后确认该实例打开了本地 SQLite 书库。桌面会话锁定，窗口交互未验。Windows 安装包已通过下载与验签，Windows 实机首装待验。
